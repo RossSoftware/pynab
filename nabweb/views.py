@@ -21,6 +21,8 @@ from nabcommon import hardware
 from nabcommon.nabservice import NabService
 from nabd.i18n import Config
 
+from . import tag_pictures
+
 
 class NabdConnection:
     async def __aenter__(self):
@@ -182,6 +184,9 @@ class NabWebRfidView(BaseView):
             rfid = gestalt
         context["rfid_support"] = rfid
         context["rfid_services"] = NabWebRfidView.get_rfid_services()
+        context["tag_collections"] = tag_pictures.COLLECTIONS
+        context["unknown_picture"] = tag_pictures.UNKNOWN_PICTURE
+        context["karotz_pictures"] = tag_pictures.KAROTZ_PICTURES
         return context
 
 

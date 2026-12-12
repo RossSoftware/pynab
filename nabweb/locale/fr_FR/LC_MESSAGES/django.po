@@ -561,11 +561,11 @@ msgstr "Nanoztag kiwi"
 
 #: templates/nabweb/rfid/index.html:107
 msgid "Nanoztag azur"
-msgstr "Nanoztag azur"
+msgstr "Nanoztag bleu azur"
 
 #: templates/nabweb/rfid/index.html:108
 msgid "Nanoztag black"
-msgstr "Nanoztag black"
+msgstr "Nanoztag noir"
 
 #: templates/nabweb/rfid/index.html:116
 msgid "Application"
@@ -921,3 +921,127 @@ msgstr "{} heures et 1 minute"
 #: templatetags/duration_filter.py:27
 msgid "{} hours and {} minutes"
 msgstr "{} heures et {} minutes"
+
+#: tag_pictures.py
+msgid "NFC tags"
+msgstr "Tags NFC"
+
+#: tag_pictures.py
+msgid "Ztamps (drawings)"
+msgstr "Ztamps (dessins)"
+
+#: tag_pictures.py
+msgid "Ztamp:s (colors)"
+msgstr "Ztamp:s (couleurs)"
+
+#: tag_pictures.py
+msgid "Nano:ztags (Nabaztag:tag)"
+msgstr "Nano:ztags (Nabaztag:tag)"
+
+#: tag_pictures.py
+msgid "Nano:ztags (Karotz)"
+msgstr "Nano:ztags (Karotz)"
+
+#: tag_pictures.py
+msgid "Flatanoz (Karotz)"
+msgstr "Flatanoz (Karotz)"
+
+#: tag_pictures.py
+msgid "Bookz (Karotz)"
+msgstr "Bookz (Karotz)"
+
+#: tag_pictures.py
+msgid "Nanoztag yellow"
+msgstr "Nanoztag jaune"
+
+#: tag_pictures.py
+msgid "Nanoztag silver"
+msgstr "Nanoztag argent"
+
+#: tag_pictures.py
+msgid "Nanoztag red"
+msgstr "Nanoztag rouge"
+
+#: tag_pictures.py
+msgid "Nanoztag pink"
+msgstr "Nanoztag rose"
+
+#: tag_pictures.py
+msgid "Nanoztag blue"
+msgstr "Nanoztag bleu"
+
+#: tag_pictures.py
+msgid "Nanoztag lime"
+msgstr "Nanoztag citron vert"
+
+#: tag_pictures.py
+msgid "Nanoztag violet"
+msgstr "Nanoztag violet"
+
+#: tag_pictures.py
+msgid "Nanoztag orange"
+msgstr "Nanoztag orange"
+
+#: tag_pictures.py
+msgid "Nanoztag Karotz orange"
+msgstr "Nanoztag orange (Karotz)"
+
+#: tag_pictures.py
+msgid "Nanoztag taupe"
+msgstr "Nanoztag taupe"
+
+#: tag_pictures.py
+msgid "Nanoztag bordeaux"
+msgstr "Nanoztag bordeaux"
+
+#: tag_pictures.py
+msgid "Nanoztag green"
+msgstr "Nanoztag vert"
+
+#: tag_pictures.py
+msgid "Nanoztag fluo yellow"
+msgstr "Nanoztag jaune fluo"
+
+#: tag_pictures.py
+msgid "Nanoztag grenadine"
+msgstr "Nanoztag grenadine"
+
+#: tag_pictures.py
+msgid "Nanoztag white"
+msgstr "Nanoztag blanc"
+
+#: tag_pictures.py
+msgid "Flatanoz bordeaux"
+msgstr "Flatanoz bordeaux"
+
+#: tag_pictures.py
+msgid "Flatanoz grenadine"
+msgstr "Flatanoz grenadine"
+
+#: tag_pictures.py
+msgid "Flatanoz azur"
+msgstr "Flatanoz bleu azur"
+
+#: tag_pictures.py
+msgid "Flatanoz green"
+msgstr "Flatanoz vert"
+
+#: tag_pictures.py
+msgid "Flatanoz fluo yellow"
+msgstr "Flatanoz jaune fluo"
+
+#: tag_pictures.py
+msgid "Flatanoz orange"
+msgstr "Flatanoz orange"
+
+#: tag_pictures.py
+msgid "Flatanoz taupe"
+msgstr "Flatanoz taupe"
+
+#: tag_pictures.py
+msgid "Flatanoz black"
+msgstr "Flatanoz noir"
+
+#: templates/nabweb/rfid/index.html
+msgid "Karotz tag"
+msgstr "Tag Karotz"

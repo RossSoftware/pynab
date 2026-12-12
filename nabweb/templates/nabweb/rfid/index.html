@@ -66,46 +66,23 @@
                     <div class="col-sm-10">
                       <input type="text" readonly class="form-control-plaintext" id="staticStatus" value="">
                     </div>
+                    <label for="staticKarotz" class="col-sm-2 col-form-label karotz-tag d-none">{% trans "Karotz tag" %}</label>
+                    <div class="col-sm-10 karotz-tag d-none">
+                      <input type="text" readonly class="form-control-plaintext" id="staticKarotz" value="">
+                    </div>
                   </div>
 					  <div class="form-group row supported-rfid-form d-none">
                     <label for="rfidPicture" class="col-sm-2 col-form-label">{% trans "Picture" %}</label>
                     <div class="col-sm-6">
                       <select class="form-control form-control-sm" id="rfidPicture" name="picture">
-                        <option value="30">{% trans "NFC Tag Blue" %}</option>
-                        <option value="31">{% trans "NFC Tag Violet" %}</option>
-                        <option value="32">{% trans "NFC Tag Red" %}</option>
-                        <option value="33">{% trans "NFC Tag Orange" %}</option>
-                        <option disabled>──────────</option>
-                        <option value="255">{% trans "Unknown" %}</option>
-                        <option disabled>──────────</option>
-                        <option value="1">{% trans "Violet Rabbit" %}</option>
-                        <option value="2">{% trans "Blue note" %}</option>
-                        <option value="3">{% trans "Red heart" %}</option>
-                        <option value="4">{% trans "Orange apple" %}</option>
-                        <option value="5">{% trans "Orange teacup" %}</option>
-                        <option value="6">{% trans "Violet rocket" %}</option>
-                        <option value="7">{% trans "Green cabbage" %}</option>
-                        <option value="8">{% trans "Blue dog" %}</option>
-                        <option value="9">{% trans "Red flower" %}</option>
-                        <option value="10">{% trans "Green snail" %}</option>
-                        <option value="11">{% trans "Yellow smile" %}</option>
-                        <option value="12">{% trans "Yellow gift" %}</option>
-                        <option value="13">{% trans "Green bike" %}</option>
-                        <option value="14">{% trans "Violet key" %}</option>
-                        <option value="15">{% trans "Blue can" %}</option>
-                        <option disabled>──────────</option>
-                        <option value="16">{% trans "Dark moderate green" %}</option><!-- #60B240 -->
-                        <option value="17">{% trans "Grayish blue" %}</option><!-- #BABEC1 -->
-                        <option value="18">{% trans "Vivid orange" %}</option><!-- #F8A31C ou #FAA21C -->
-                        <option value="19">{% trans "Bright yellow" %}</option><!-- #DDD83C ou #DED93A -->
-                        <option value="20">{% trans "Dark cyan" %}</option><!-- #0087AB -->
-                        <option value="21">{% trans "Vivid pink" %}</option><!-- #DA0E83 -->
-                        <option value="22">{% trans "Pure yellow" %}</option><!-- #FFF200 -->
-                        <option value="23">{% trans "Darker vivid orange" %}</option><!-- #F36E20 -->
-                        <option disabled>──────────</option>
-                        <option value="24">{% trans "Nanoztag kiwi" %}</option>
-                        <option value="25">{% trans "Nanoztag azur" %}</option>
-                        <option value="26">{% trans "Nanoztag black" %}</option>
+                        <option value="{{ unknown_picture }}">{% trans "Unknown" %}</option>
+                        {% for collection, pictures in tag_collections %}
+                        <optgroup label="{{ collection }}">
+                          {% for picture, name in pictures %}
+                          <option value="{{ picture }}">{{ name }}</option>
+                          {% endfor %}
+                        </optgroup>
+                        {% endfor %}
                       </select>
                     </div>
                     <div class="col-sm-4">
@@ -150,11 +127,45 @@
     </div>
   </div>
   {% if rfid_support.available %}
+    {{ karotz_pictures|json_script:"karotz-pictures" }}
     <script type="text/javascript">
       $(function() {
         var configureBtn = $(".configure-tag-button");
         var rfidPictureSelect = $("#rfidPicture");
         var writeBtn = $(".write-tag-button");
+        var karotzPictures = JSON.parse(document.getElementById("karotz-pictures").textContent);
+        var unknownPicture = "{{ unknown_picture }}";
+
+        function karotzPicture(karotz) {
+          // Picture matching the Karotz type and color of the tag's block 7.
+          var key;
+          if (karotz.type == "bookz") {
+            key = "bookz/" + karotz.pict;
+          } else {
+            key = karotz.type + "/" + karotz.color;
+          }
+          return karotzPictures[key];
+        }
+        function showPicture(picture) {
+          $("#rfidPicture").val(picture);
+          $("#rfidPictureImage").attr("src", "/static/nabweb/ztamps/" + picture + ".jpg");
+        }
+        function setupKarotz(karotz) {
+          if (!karotz) {
+            $(".karotz-tag").addClass("d-none");
+            return undefined;
+          }
+          var picture = karotzPicture(karotz);
+          var description;
+          if (picture) {
+            description = $("#rfidPicture option[value=" + picture + "]").text();
+          } else {
+            description = karotz.type + ", " + karotz.color.replace("_", " ");
+          }
+          $("#staticKarotz").val(description);
+          $(".karotz-tag").removeClass("d-none");
+          return picture;
+        }
 
         function initState() {
           $(".read-error").addClass("d-none");
@@ -296,12 +307,15 @@
             } else {
               writeBtn.removeClass("disabled");
             }
+            var karotz = rfidEvent.tag_info && rfidEvent.tag_info.karotz;
+            var karotzPict = setupKarotz(karotz);
             if (rfidEvent.picture && $("#rfidPicture option[value=" + rfidEvent.picture + "]").length > 0) {
-              $("#rfidPicture").val(rfidEvent.picture);
-              $("#rfidPictureImage").attr("src", "/static/nabweb/ztamps/" + rfidEvent.picture + ".jpg");
+              showPicture(rfidEvent.picture);
+            } else if (karotzPict) {
+              // Not configured yet: the picture of its Karotz type and color.
+              showPicture(karotzPict);
             } else {
-              $("#rfidPicture").val(255);
-              $("#rfidPictureImage").attr("src", "/static/nabweb/ztamps/255.jpg");
+              showPicture(unknownPicture);
             }
             $(".rfid-application-data").empty();
             if (rfidEvent.app) {
@@ -312,6 +326,7 @@
             }
           } else {
             $(".supported-rfid-form").addClass("d-none");
+            setupKarotz(rfidEvent.tag_info && rfidEvent.tag_info.karotz);
           }
           if (foreignDataAlert) {
             writeBtn.data("foreignDataAlert", true);
