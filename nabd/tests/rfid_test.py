@@ -164,3 +164,109 @@ class TestRfidDevWrite(TestCase):
         self.dev._timer_cb()
         self.loop.run_until_complete(asyncio.sleep(0))
         self.assertEqual(self.events, [(self.UID, 26, 7, TagFlags.REMOVED)])
+
+
+class TestRfidDevKarotzTag(TestCase):
+    """
+    A Karotz tag keeps its block 7 (type and color): pynab writes its header
+    in block 8.
+    """
+
+    UID = b"\xD0\x02\x1A\x35\x03\x94\x1D\xBF"
+    UID_LE = bytes(reversed(UID))
+    # Blocks 7-15 and 255: Karotz flatanoz, dark red, nothing else.
+    BLOCKS = b"\x0B\x10\x00\x00" + b"\xFF" * 32 + b"\xFF\x7F\xFF\xFF"
+
+    def setUp(self):
+        self.loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(self.loop)
+        self.events = []
+        self.dev_sock, self.reader_sock = socket.socketpair()
+        self.reader_sock.setblocking(False)
+        with unittest.mock.patch("os.path.exists", return_value=False):
+            self.dev = RfidDev()
+        self.dev._RfidDev__fd = self.dev_sock.fileno()
+        self.dev._RfidDev__callback = (self.loop, self._on_event)
+        self.dev._RfidDev__state = RfidDevState.POLLING_ONCE
+
+    def tearDown(self):
+        self.dev._cancel_timer()
+        self.dev_sock.close()
+        self.reader_sock.close()
+        self.loop.close()
+        asyncio.set_event_loop(None)
+
+    def _on_event(self, tech, uid, picture, app, app_data, flags, tag_info):
+        self.events.append((picture, app, flags, tag_info))
+
+    def _commands_sent(self):
+        try:
+            return self.reader_sock.recv(64)
+        except BlockingIOError:
+            return b""
+
+    def _detect(self):
+        self.reader_sock.sendall(b"u" + self.UID_LE)
+        self.dev._do_read()
+        self.assertEqual(
+            self._commands_sent(),
+            b"R"
+            + self.UID_LE
+            + b"\x0A\x07\x08\x09\x0A\x0B\x0C\x0D\x0E\x0F\xFF",
+        )
+        self.reader_sock.sendall(b"R\x0A" + self.BLOCKS)
+        self.dev._do_read()
+        self.loop.run_until_complete(asyncio.sleep(0))
+        self._commands_sent()
+
+    def test_detected_with_karotz_info(self):
+        self._detect()
+        self.assertEqual(
+            self.events,
+            [
+                (
+                    None,
+                    None,
+                    TagFlags.CLEAR,
+                    {
+                        "karotz": {
+                            "app": 0,
+                            "type": "flat",
+                            "pict": 0,
+                            "color": "dark_red",
+                        }
+                    },
+                )
+            ],
+        )
+
+    def test_write_keeps_block7(self):
+        self._detect()
+
+        async def write():
+            task = asyncio.ensure_future(
+                self.dev.write(TagTechnology.ST25TB, self.UID, 26, 9, b"\x02")
+            )
+            await asyncio.sleep(0)
+            command = self._commands_sent()
+            self.assertEqual(command[0:9], b"W" + self.UID_LE)
+            self.assertEqual(command[9:12], b"\x02\x08\x09")
+            written = command[12:]
+            self.assertEqual(written, b"\x09\x1A\x62\x4E\x02\xFF\xFF\xFF")
+            self.reader_sock.sendall(b"W\x02" + written)
+            self.dev._do_read()
+            return await task
+
+        self.assertTrue(self.loop.run_until_complete(write()))
+
+    def test_too_long_data_is_refused(self):
+        self._detect()
+        with self.assertLogs(level="ERROR"):
+            self.assertFalse(
+                self.loop.run_until_complete(
+                    self.dev.write(
+                        TagTechnology.ST25TB, self.UID, 26, 4, b"x" * 29
+                    )
+                )
+            )
+        self.assertEqual(self._commands_sent(), b"")

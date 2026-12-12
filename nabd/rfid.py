@@ -75,7 +75,8 @@ class Rfid(object, metaclass=abc.ABCMeta):
         callback gets None).
         flags describes support for this tag, inferred from the UID and
         reading few blocks.
-        tag_info contains additional info that applications may use.
+        tag_info contains additional info that applications may use, such as
+        the decoded Karotz block 7 of ST25TB tags ("karotz" key).
         The callback is called on the provided event loop, with
         loop.call_soon_threadsafe.
         Calling this method enables the reader.
@@ -94,7 +95,8 @@ class Rfid(object, metaclass=abc.ABCMeta):
         """
         Write the tag with the given uid with the specified picture, app and
         bytes. picture and app should be within 0-255, data should be 32 bytes
-        maximum.
+        maximum, or 28 on an ST25TB tag whose block 7 is kept (Karotz value,
+        or locked block 7). Longer data is refused (returns False).
         Cancelleable (would rethrow a CancelledError)
         Returns True if write succeeded (written data matches what is read)
         """

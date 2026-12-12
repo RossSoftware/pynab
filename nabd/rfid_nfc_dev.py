@@ -2,11 +2,12 @@ import asyncio
 import functools
 import logging
 import os
-from typing import Optional
+from typing import Dict, Optional
 
 import ndef  # type: ignore
 import nfcdev
 
+from . import rfid_st25tb
 from .rfid import Rfid, TagFlags, TagTechnology
 
 
@@ -16,23 +17,15 @@ class TagData:
         self.picture = picture
         self.app_data = app_data
 
-    def encode(self):
-        first_block = RfidNFCDevSupport.NABAZTAG_SIGNATURE + bytes(
-            [self.picture, self.app]
+    def encode(self, header_block=rfid_st25tb.FIRST_USER_BLOCK):
+        """
+        Encode the header and app data, as ST25TB blocks from header_block
+        on, or as the payload of a T2T NDEF record (header_block 7).
+        Raises ValueError when the app data does not fit.
+        """
+        return rfid_st25tb.encode_blocks(
+            self.picture, self.app, self.app_data, header_block
         )
-        first_block = bytearray(first_block)
-        first_block.reverse()
-        data = self.app_data
-        if data:
-            # Add terminator.
-            if len(data) < 32:
-                data = bytearray(data) + b"\xFF"
-            # Pad to 32 bits boundaries.
-            while len(data) % 4 > 0:
-                data = bytearray(data) + b"\xFF"
-        else:
-            data = b"\xFF\xFF\xFF\xFF"
-        return first_block + data
 
     @classmethod
     def decode(cls, data):
@@ -43,8 +36,6 @@ class TagData:
 
 
 class RfidNFCDevSupport:
-    NABAZTAG_SIGNATURE = b"Nb"
-
     @staticmethod
     def exported_tag_info(tag_info):
         result = dict()
@@ -105,49 +96,29 @@ class RfidNFCDevST25TBSupport:
         )
 
     @staticmethod
-    def exported_tag_info(tag_info):
-        # ST25TB tags have no tag info beyond the UID.
+    def exported_tag_info(tag_info, karotz=None):
+        # ST25TB tags have no tag info beyond the UID, and the Karotz value
+        # of their block 7.
+        result = dict()
         model = RfidNFCDevST25TBSupport.get_model(tag_info.uid)
         if model is not None:
-            return dict(model=model)
-        return None
+            result["model"] = model
+        if karotz is not None:
+            result["karotz"] = karotz
+        return result or None
 
     @staticmethod
     def decode_data(data):
         """
         Decode data for ST25TB including system block (7-15,255)
+        Returns (tag_data, content), content being an
+        rfid_st25tb.ST25TBContent.
         """
-        first_block_le = data[0:4]
-        first_block = bytearray(first_block_le)
-        first_block.reverse()
-        flags = 0
+        content = rfid_st25tb.decode_blocks(data)
         tag_data = None
-        if RfidNFCDevST25TBSupport.is_locked(data[36:40]):
-            flags |= TagFlags.READONLY
-        if first_block[0:2] == RfidNFCDevSupport.NABAZTAG_SIGNATURE:
-            tag_data = TagData.decode(data[0:36])
-            flags |= TagFlags.FORMATTED
-        else:
-            user_data = data[0:36]
-            foreign_data = False
-            for c in user_data:
-                if c != 255:
-                    foreign_data = True
-                    break
-            if foreign_data:
-                flags |= TagFlags.FOREIGN_DATA
-            else:
-                flags |= TagFlags.CLEAR
-        return tag_data, flags
-
-    @staticmethod
-    def is_locked(system_block_le):
-        """
-        Determine if user data is locked, based on STMicroelectronics
-        datasheets (we currently only support STMicroelectronics tags)
-        """
-        system_block_int = int.from_bytes(system_block_le, byteorder="little")
-        return system_block_int & 0xFF800000 != 0xFF800000
+        if content.flags & TagFlags.FORMATTED:
+            tag_data = TagData(content.picture, content.app, content.app_data)
+        return tag_data, content
 
 
 class RfidNFCDevT2TSupport:
@@ -388,15 +359,18 @@ class RfidNFCReadST25TB(nfcdev.NFCDevStateST25TBReadBlocks):
 
     def success(self, data):
         self.fsm.write_message(nfcdev.NFCIdleModeRequestMessage())
-        tag_data, flags = RfidNFCDevST25TBSupport.decode_data(data)
+        tag_data, content = RfidNFCDevST25TBSupport.decode_data(data)
+        self.__rfid_dev._remember_header_block(
+            self.__tag_info.tag_id(), content.header_block
+        )
         exported_tag_info = RfidNFCDevST25TBSupport.exported_tag_info(
-            self.__tag_info
+            self.__tag_info, content.karotz
         )
         self.__rfid_dev._invoke_callback(
             self.__tag_type,
             self.__tag_info.tag_id(),
             tag_data,
-            flags,
+            content.flags,
             exported_tag_info,
         )
         return RfidNFCDevDetectTagRemoval(
@@ -405,10 +379,12 @@ class RfidNFCReadST25TB(nfcdev.NFCDevStateST25TBReadBlocks):
 
 
 class RfidNFCDevWriteST25TB(nfcdev.NFCDevStateST25TBWriteBlocks):
-    def __init__(self, rfid_dev, fsm, tag_type, tag_info, data, future):
+    def __init__(
+        self, rfid_dev, fsm, tag_type, tag_info, data, future, header_block
+    ):
         blocks_count = len(data) // 4
-        # User blocks start at 7
-        blocks = range(7, blocks_count + 7)
+        # pynab's header is in block 7, or 8 to keep a Karotz block 7.
+        blocks = range(header_block, header_block + blocks_count)
         super().__init__(fsm, blocks, data)
         self.__rfid_dev = rfid_dev
         self.__tag_type = tag_type
@@ -431,11 +407,21 @@ class RfidNFCDevWriteST25TB(nfcdev.NFCDevStateST25TBWriteBlocks):
 
 
 class RfidNFCDevSelectTagForWriting(nfcdev.NFCDevStateSelect):
-    def __init__(self, rfid_dev, fsm, tag_type, tag_id, data, future):
+    def __init__(
+        self,
+        rfid_dev,
+        fsm,
+        tag_type,
+        tag_id,
+        data,
+        future,
+        header_block=rfid_st25tb.FIRST_USER_BLOCK,
+    ):
         super().__init__(fsm, tag_type, tag_id)
         self.__rfid_dev = rfid_dev
         self.__data = data
         self.__future = future
+        self.__header_block = header_block
 
     def process_selected_tag(self, tag_type, tag_info):
         if tag_type == nfcdev.NFCTagType.ST25TB:
@@ -446,6 +432,7 @@ class RfidNFCDevSelectTagForWriting(nfcdev.NFCDevStateSelect):
                 tag_info,
                 self.__data,
                 self.__future,
+                self.__header_block,
             )
         if tag_type == nfcdev.NFCTagType.ISO14443A_T2T:
             return RfidNFCDevWriteT2T(
@@ -473,6 +460,9 @@ class RfidNFCDev(Rfid):  # pragma: no cover
 
     def __init__(self):
         self.__callback = None
+        # Block of pynab's header for each ST25TB tag read, by tag id (7, or
+        # 8 when block 7 holds a Karotz value or is locked).
+        self.__header_blocks: Dict[bytes, int] = {}
         if os.path.exists(RfidNFCDev.DEVICE_PATH):
             loop = asyncio.get_event_loop()
             self.__fsm = nfcdev.NFCDevStateMachine(
@@ -481,6 +471,9 @@ class RfidNFCDev(Rfid):  # pragma: no cover
             self.__fsm.open()
         else:
             self.__fsm = None
+
+    def _remember_header_block(self, tag_id, header_block):
+        self.__header_blocks[bytes(tag_id)] = header_block
 
     def format_uid(self, tag_type, tag_id):
         if tag_type == nfcdev.NFCTagType.ST25TB:
@@ -558,14 +551,29 @@ class RfidNFCDev(Rfid):  # pragma: no cover
         if self.__fsm is None:
             return False
         tag_data = TagData(picture, app, data)
-        write_data = tag_data.encode()
         tag_id = self.unformat_uid(tech, uid)
         tag_type = self.unformat_tech(tech)
+        header_block = rfid_st25tb.FIRST_USER_BLOCK
+        if tech == TagTechnology.ST25TB:
+            header_block = self.__header_blocks.get(
+                bytes(tag_id), rfid_st25tb.FIRST_USER_BLOCK
+            )
+        try:
+            write_data = tag_data.encode(header_block)
+        except ValueError as err:
+            logging.error(f"NFC write refused: {err}")
+            return False
         future = self.__fsm.loop.create_future()
         try:
             self.__fsm.set_state(
                 RfidNFCDevSelectTagForWriting(
-                    self, self.__fsm, tag_type, tag_id, write_data, future
+                    self,
+                    self.__fsm,
+                    tag_type,
+                    tag_id,
+                    write_data,
+                    future,
+                    header_block,
                 )
             )
             return await future

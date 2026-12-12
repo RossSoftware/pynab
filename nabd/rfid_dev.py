@@ -4,8 +4,9 @@ import logging
 import os
 import select
 from enum import Enum
-from typing import Optional
+from typing import Dict, Optional
 
+from . import rfid_st25tb
 from .rfid import Rfid, TagFlags, TagTechnology
 
 
@@ -24,7 +25,6 @@ class RfidDev(Rfid):  # pragma: no cover
     """
 
     DEVICE_PATH = "/dev/rfid0"
-    NABAZTAG_SIGNATURE = b"Nb"
     # The reader repeats the UID every 0.5 s while the tag stays on it.
     POLLING_TIMEOUT = 2.0
 
@@ -34,6 +34,10 @@ class RfidDev(Rfid):  # pragma: no cover
         self.__current_uid = None
         self.__current_picture = None
         self.__current_app = None
+        self.__current_tag_info = None
+        # Block of pynab's header for each tag read, by UID (7, or 8 when
+        # block 7 holds a Karotz value or is locked).
+        self.__header_blocks: Dict[bytes, int] = {}
         self.__polling_timer = None
         self.__callback = None
         self.__write_condition = asyncio.Condition()
@@ -132,13 +136,15 @@ class RfidDev(Rfid):  # pragma: no cover
         self.__current_uid = uid
         self.__current_picture = None
         self.__current_app = None
+        self.__current_tag_info = None
         if RfidDev.is_compatible(uid):
             # Read system and blocks 7-15
             os.write(
                 self.__fd,
                 b"R"
                 + uid_le
-                + b"\x0A\x07\x08\x09\x0A\x0B\x0C\x0D\x0E\x0F\xFF",
+                + bytes([len(rfid_st25tb.READ_BLOCKS)])
+                + bytes(rfid_st25tb.READ_BLOCKS),
             )
             self.__state = RfidDevState.READING_BLOCKS
             self._start_timer()
@@ -150,31 +156,13 @@ class RfidDev(Rfid):  # pragma: no cover
     def _process_read_blocks(self, data):
         if self.__state != RfidDevState.READING_BLOCKS:
             return
-        # check read data.
-        first_block_le = data[0:4]
-        first_block = bytearray(first_block_le)
-        first_block.reverse()
-        flags = 0
-        app_data = None
-        if self._is_locked(data[36:40]):
-            flags |= TagFlags.READONLY
-        if first_block[0:2] == RfidDev.NABAZTAG_SIGNATURE:
-            self.__current_picture = first_block[2]
-            self.__current_app = first_block[3]
-            app_data = data[4:36]
-            flags |= TagFlags.FORMATTED
-        else:
-            user_data = data[0:36]
-            foreign_data = False
-            for c in user_data:
-                if c != 255:
-                    foreign_data = True
-                    break
-            if foreign_data:
-                flags |= TagFlags.FOREIGN_DATA
-            else:
-                flags |= TagFlags.CLEAR
-        self._invoke_callback(app_data, flags)
+        content = rfid_st25tb.decode_blocks(data)
+        self.__current_picture = content.picture
+        self.__current_app = content.app
+        if content.karotz is not None:
+            self.__current_tag_info = {"karotz": content.karotz}
+        self.__header_blocks[bytes(self.__current_uid)] = content.header_block
+        self._invoke_callback(content.app_data, content.flags)
         self.__state = RfidDevState.POLLING_REPEAT
         os.write(self.__fd, b"P")
         self._start_timer()
@@ -199,14 +187,6 @@ class RfidDev(Rfid):  # pragma: no cover
         async with self.__write_condition:
             self.__written_data = data
             self.__write_condition.notify()
-
-    def _is_locked(self, system_block_le):
-        """
-        Determine if user data is locked, based on STMicroelectronics
-        datasheets (we currently only support STMicroelectronics tags)
-        """
-        system_block_int = int.from_bytes(system_block_le, byteorder="little")
-        return system_block_int & 0xFF800000 != 0xFF800000
 
     @staticmethod
     def is_compatible(uid_be):  # pragma: cover
@@ -250,7 +230,7 @@ class RfidDev(Rfid):  # pragma: no cover
                 self.__current_app,
                 app_data,
                 flags,
-                None,
+                self.__current_tag_info,
             )
             loop.call_soon_threadsafe(partial)
 
@@ -287,27 +267,22 @@ class RfidDev(Rfid):  # pragma: no cover
             return False
         if tech != TagTechnology.ST25TB:
             return False
+        header_block = self.__header_blocks.get(
+            bytes(uid), rfid_st25tb.FIRST_USER_BLOCK
+        )
+        try:
+            write_data = rfid_st25tb.encode_blocks(
+                picture, app, data, header_block
+            )
+        except ValueError as err:
+            logging.error(f"RFID write refused: {err}")
+            return False
         # The removal timer would switch back to polling mid-write.
         self._cancel_timer()
         self.__state = RfidDevState.WRITING_BLOCKS
         self.__written_tag = (uid, picture, app)
-        first_block = bytearray(RfidDev.NABAZTAG_SIGNATURE) + bytes(
-            [picture, app]
-        )
-        first_block.reverse()
-        write_data = first_block
-        if data:
-            # Add terminator.
-            if len(data) < 32:
-                data = bytearray(data) + b"\xFF"
-            # Pad to 32 bits boundaries.
-            while len(data) % 4 > 0:
-                data = bytearray(data) + b"\xFF"
-        else:
-            data = b"\xFF\xFF\xFF\xFF"
-        write_data = write_data + data
-        blocks_count = len(data) // 4 + 1
-        write_blocks = bytes(range(7, blocks_count + 7))
+        blocks_count = len(write_data) // 4
+        write_blocks = bytes(range(header_block, header_block + blocks_count))
         blocks_count_bin = bytes([blocks_count])
         try:
             async with self.__write_condition:
@@ -329,7 +304,7 @@ class RfidDev(Rfid):  # pragma: no cover
                 else:
                     logging.error(
                         f"RFID write data mismatch, wrote "
-                        f"{write_data}, got {self.__written_data}"
+                        f"{write_data!r}, got {self.__written_data!r}"
                     )
                     return False
         finally:

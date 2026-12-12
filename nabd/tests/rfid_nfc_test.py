@@ -4,11 +4,12 @@ from unittest import TestCase
 
 import nfcdev  # type: ignore
 
-from nabd.rfid import TagTechnology
+from nabd.rfid import TagFlags, TagTechnology
 from nabd.rfid_nfc_dev import (
     RfidNFCDev,
     RfidNFCDevDetectTagRemoval,
     RfidNFCDevDiscoverTags,
+    RfidNFCReadST25TB,
 )
 
 
@@ -86,3 +87,86 @@ class TestRfidNFCDevWrite(TestCase):
 
         self.loop.run_until_complete(write_without_tag())
         self.assertIsInstance(self.fsm.state, RfidNFCDevDiscoverTags)
+
+
+class TestRfidNFCDevKarotzTag(TestCase):
+    """
+    A Karotz tag keeps its block 7 (type and color): pynab writes its header
+    in block 8.
+    """
+
+    UID = b"\xD0\x02\x1A\x35\x03\x94\x1D\xBF"
+    # Blocks 7-15 and 255: Karotz flatanoz, dark red, nothing else.
+    BLOCKS = b"\x0B\x10\x00\x00" + b"\xFF" * 32 + b"\xFF\x7F\xFF\xFF"
+
+    def setUp(self):
+        self.loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(self.loop)
+        self.events = []
+        with unittest.mock.patch("os.path.exists", return_value=False):
+            self.dev = RfidNFCDev()
+        self.fsm = FakeFSM(self.loop)
+        self.dev._RfidNFCDev__fsm = self.fsm
+        self.dev._RfidNFCDev__callback = (self.loop, self._on_event)
+        self.tag_info = unittest.mock.Mock()
+        self.tag_info.uid = bytes(reversed(self.UID))
+        self.tag_info.tag_id.return_value = bytes(reversed(self.UID))
+
+    def tearDown(self):
+        self.loop.close()
+        asyncio.set_event_loop(None)
+
+    def _on_event(self, tech, uid, picture, app, app_data, flags, tag_info):
+        self.events.append((bytes(uid), picture, flags, tag_info))
+
+    def _read(self):
+        reading = RfidNFCReadST25TB(
+            self.dev, self.fsm, nfcdev.NFCTagType.ST25TB, self.tag_info
+        )
+        reading.success(self.BLOCKS)
+        self.loop.run_until_complete(asyncio.sleep(0))
+
+    def test_detected_with_karotz_info(self):
+        self._read()
+        self.assertEqual(
+            self.events,
+            [
+                (
+                    self.UID,
+                    None,
+                    TagFlags.CLEAR,
+                    {
+                        "model": "SRI512",
+                        "karotz": {
+                            "app": 0,
+                            "type": "flat",
+                            "pict": 0,
+                            "color": "dark_red",
+                        },
+                    },
+                )
+            ],
+        )
+
+    def test_write_keeps_block7(self):
+        self._read()
+
+        async def write():
+            task = asyncio.ensure_future(
+                self.dev.write(TagTechnology.ST25TB, self.UID, 26, 9, b"\x02")
+            )
+            await asyncio.sleep(0)
+            writing = self.fsm.state.process_selected_tag(
+                nfcdev.NFCTagType.ST25TB, self.tag_info
+            )
+            self.assertEqual(
+                list(writing._NFCDevStateST25TBWriteBlocks__blocks), [8, 9]
+            )
+            self.assertEqual(
+                writing._NFCDevStateST25TBWriteBlocks__data,
+                b"\x09\x1A\x62\x4E\x02\xFF\xFF\xFF",
+            )
+            self.fsm.set_state(writing.success())
+            return await task
+
+        self.assertTrue(self.loop.run_until_complete(write()))
