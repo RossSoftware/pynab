@@ -563,6 +563,30 @@ class RfidNFCDev(Rfid):  # pragma: no cover
         except ValueError as err:
             logging.error(f"NFC write refused: {err}")
             return False
+        return await self._write(tag_type, tag_id, write_data, header_block)
+
+    async def clear(self, tech: TagTechnology, uid: bytes) -> bool:
+        if self.__fsm is None:
+            return False
+        if tech != TagTechnology.ST25TB:
+            return False
+        tag_id = self.unformat_uid(tech, uid)
+        header_block = self.__header_blocks.get(bytes(tag_id))
+        if header_block is None:
+            logging.error(
+                f"NFC clear refused: tag {uid.hex()} was not read first"
+            )
+            return False
+        return await self._write(
+            self.unformat_tech(tech),
+            tag_id,
+            rfid_st25tb.clear_blocks(header_block),
+            header_block,
+        )
+
+    async def _write(self, tag_type, tag_id, write_data, header_block):
+        """Select the tag, write write_data from header_block on."""
+        assert self.__fsm is not None
         future = self.__fsm.loop.create_future()
         try:
             self.__fsm.set_state(

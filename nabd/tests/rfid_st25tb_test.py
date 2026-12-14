@@ -159,3 +159,11 @@ class TestEncodeBlocks(TestCase):
         self.assertEqual(content.flags, TagFlags.FORMATTED)
         self.assertEqual((content.picture, content.app), (255, 4))
         self.assertEqual(content.app_data.split(b"\xFF", 1)[0], data)
+
+
+class TestClearBlocks(TestCase):
+    def test_from_block_7(self):
+        self.assertEqual(rfid_st25tb.clear_blocks(7), b"\xFF" * 36)
+
+    def test_from_block_8_keeps_block_7(self):
+        self.assertEqual(rfid_st25tb.clear_blocks(8), b"\xFF" * 32)

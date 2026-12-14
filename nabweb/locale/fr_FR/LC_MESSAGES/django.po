@@ -1085,3 +1085,36 @@ msgstr "Oublier"
 #: templates/nabweb/rfid/index.html
 msgid "No tag configured from this page yet."
 msgstr "Aucun tag configuré depuis cette page pour l'instant."
+
+#: templates/nabweb/rfid/index.html
+msgid "Only Violet and Karotz tags can be reset"
+msgstr "Seuls les tags Violet et Karotz peuvent être réinitialisés"
+
+#: templates/nabweb/rfid/index.html
+msgid "Reset this tag"
+msgstr "Réinitialiser ce tag"
+
+#: templates/nabweb/rfid/index.html
+msgid "Erase this tag's configuration and remove it from the list? Put it under your Nabaztag's nose when it turns red. Violet and Karotz information (type and color) is kept."
+msgstr "Effacer la configuration de ce tag et le retirer de la liste ? Posez-le sous le nez de votre Nabaztag quand il devient rouge. Les informations Violet et Karotz (type et couleur) sont conservées."
+
+#: templates/nabweb/rfid/index.html
+msgid "Put the tag under your Nabaztag's nose when it turns red."
+msgstr "Posez le tag sous le nez de votre Nabaztag quand il devient rouge."
+
+#: templates/nabweb/rfid/index.html
+msgid "The tag was reset and removed from the list."
+msgstr "Le tag a été réinitialisé et retiré de la liste."
+
+#: templates/nabweb/rfid/index.html
+msgid "This is another tag: put the tag of this line under your Nabaztag's nose."
+msgstr "C’est un autre tag : posez le tag de cette ligne sous le nez de votre Nabaztag."
+
+#: templates/nabweb/rfid/index.html
+msgid "The tag could not be reset."
+msgstr "Le tag n’a pas pu être réinitialisé."
+
+#: templates/nabweb/rfid/_tags.html
+msgctxt "rfid tag"
+msgid "Reset"
+msgstr "Réinitialiser"

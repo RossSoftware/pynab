@@ -8,6 +8,7 @@ import os
 import platform
 import re
 import subprocess
+import threading
 
 from django.apps import apps
 from django.conf import settings
@@ -215,6 +216,7 @@ class NabWebRfidView(BaseView):
             tags.append(
                 {
                     "uid": tag.uid,
+                    "tech": tag.tech,
                     "name": tag.name,
                     "picture": picture,
                     "description": info[1] if info else "",
@@ -226,14 +228,10 @@ class NabWebRfidView(BaseView):
         return tags
 
 
-# Tags the NFC page can configure (see rfid_event's "support").
-RECORDED_SUPPORTS = ("formatted", "empty", "foreign-data")
-
-
 def record_tag(uid, tech, data=None, **fields):
     """
     Create or update the copy of a tag listed on the NFC page. The tag
-    itself was read or written: a failure here must not hide that.
+    itself was written: a failure here must not hide that.
     """
     if data is not None:
         fields["data"] = data.encode("utf8")
@@ -243,6 +241,22 @@ def record_tag(uid, tech, data=None, **fields):
         )
     except Exception:
         logging.exception(f"Could not record tag {uid}")
+
+
+def parse_karotz(value):
+    """The Karotz value the page read on the tag (JSON), or None."""
+    try:
+        karotz = json.loads(value)
+    except (TypeError, ValueError):
+        return None
+    if not isinstance(karotz, dict) or not {
+        "app",
+        "type",
+        "pict",
+        "color",
+    }.issubset(karotz):
+        return None
+    return {key: karotz[key] for key in ("app", "type", "pict", "color")}
 
 
 async def check_is_idle_state(reader):
@@ -265,8 +279,129 @@ async def check_is_idle_state(reader):
     return True, None
 
 
+# The NFC page's Cancel button sets this; the read, write or reset waiting
+# for a tag checks it. nabd does one of them at a time (it must be idle).
+# nabweb runs with several threads (nabweb.service), so the cancel request
+# is served while another one waits.
+rfid_cancel = threading.Event()
+RFID_CANCEL_POLL = 0.5
+RFID_TIMEOUT = 30.0
+
+
+class RfidCanceled(Exception):
+    pass
+
+
+async def wait_for_packet(reader, timeout, matches, cancelable=True):
+    """
+    The next packet from nabd for which matches(packet) is true, or None
+    after timeout. Raises RfidCanceled when the user cancels.
+    """
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + timeout
+    while True:
+        if cancelable and rfid_cancel.is_set():
+            raise RfidCanceled()
+        remaining = deadline - loop.time()
+        if remaining <= 0:
+            return None
+        try:
+            # readline keeps a partial line in the buffer when it times out.
+            line = await asyncio.wait_for(
+                reader.readline(), min(RFID_CANCEL_POLL, remaining)
+            )
+        except asyncio.TimeoutError:
+            continue
+        if not line:
+            return None
+        packet = json.loads(line.decode("utf8"))
+        if matches(packet):
+            return packet
+
+
+def is_response(request_id):
+    return lambda packet: (
+        packet.get("type") == "response"
+        and packet.get("request_id") == request_id
+    )
+
+
+async def read_tag_event(reader, writer, timeout):
+    """
+    Turn the nose red and wait for a tag. Returns the rfid_event packet, or
+    a result dict (timeout, error). Leaves nabd in interactive mode: closing
+    the connection, or an idle mode packet, ends it.
+    """
+    # Enter interactive mode to get every rfid event (instead of apps)
+    packet = (
+        '{"type":"mode","mode":"interactive","events":["rfid/*"],'
+        '"request_id":"mode"}\r\n'
+    )
+    writer.write(packet.encode("utf8"))
+    await writer.drain()
+    response = await wait_for_packet(reader, 1.0, is_response("mode"))
+    if response is None or response.get("status", "ok") != "ok":
+        return {"status": "error", "message": "Could not wait for a tag"}
+    # Turn nose red to mean we're expecting a tag now
+    base64chor = base64.b64encode(bytes([0, 7, 4, 255, 0, 0, 0, 0]))
+    packet = (
+        b'{"type":"command","sequence":['
+        b'{"choreography":'
+        b'"data:application/x-nabaztag-mtl-choreography;base64,'
+        + base64chor
+        + b'"}]}\r\n'
+    )
+    writer.write(packet)
+    await writer.drain()
+    event = await wait_for_packet(
+        reader,
+        timeout,
+        lambda packet: packet.get("type") == "rfid_event"
+        and packet.get("event") != "removed",
+    )
+    if event is None:
+        return {"status": "timeout", "message": "No RFID tag was detected."}
+    return event
+
+
+async def rfid_write(reader, writer, packet, timeout):
+    """
+    Send an rfid_write packet and wait for its response. The Cancel button
+    cancels it in nabd too: a tag put on the rabbit later is not written.
+    """
+    request_id = packet["request_id"]
+    writer.write((json.dumps(packet) + "\r\n").encode("utf8"))
+    await writer.drain()
+    try:
+        response = await wait_for_packet(
+            reader, timeout, is_response(request_id)
+        )
+    except RfidCanceled:
+        cancel = {"type": "cancel", "request_id": request_id}
+        writer.write((json.dumps(cancel) + "\r\n").encode("utf8"))
+        await writer.drain()
+        await wait_for_packet(
+            reader, 5.0, is_response(request_id), cancelable=False
+        )
+        return {"status": "canceled"}
+    if response is None:
+        return {"status": "timeout", "message": "No RFID tag was detected."}
+    result = {"status": response["status"]}
+    if "message" in response:
+        result["message"] = response["message"]
+    return result
+
+
+class NabWebRfidCancelView(View):
+    """Stop waiting for a tag (read, write or reset)."""
+
+    def post(self, request, *args, **kwargs):
+        rfid_cancel.set()
+        return JsonResponse({"status": "ok"})
+
+
 class NabWebRfidReadView(View):
-    READ_TIMEOUT = 30.0
+    READ_TIMEOUT = RFID_TIMEOUT
 
     async def read_tag(self, timeout):
         return await NabdConnection.transaction(self._do_read_tag, timeout)
@@ -275,75 +410,24 @@ class NabWebRfidReadView(View):
         is_idle, error_msg = await check_is_idle_state(reader)
         if not is_idle:
             return error_msg
-        # Enter interactive mode to get every rfid event (instead of apps)
-        packet = (
-            '{"type":"mode","mode":"interactive","events":["rfid/*"],'
-            '"request_id":"mode"}\r\n'
-        )
-        writer.write(packet.encode("utf8"))
-        await writer.drain()
-        while True:
-            line = await asyncio.wait_for(reader.readline(), 1.0)
-            packet = json.loads(line.decode("utf8"))
-            if (
-                "type" in packet
-                and packet["type"] == "response"
-                and "request_id" in packet
-                and packet["request_id"] == "mode"
-            ):
-                # Turn nose red to mean we're expecting a tag now
-                base64chor = base64.b64encode(
-                    bytes([0, 7, 4, 255, 0, 0, 0, 0])
-                )
-                packet = (
-                    b'{"type":"command","sequence":['
-                    b'{"choreography":'
-                    b'"data:application/x-nabaztag-mtl-choreography;base64,'
-                    + base64chor
-                    + b'"}]}\r\n'
-                )
-                writer.write(packet)
-                await writer.drain()
-                try:
-                    while True:
-                        line = await asyncio.wait_for(
-                            reader.readline(), timeout
-                        )
-                        packet = json.loads(line.decode("utf8"))
-                        if (
-                            "type" in packet
-                            and packet["type"] == "rfid_event"
-                            and packet["event"] != "removed"
-                        ):
-                            return {"status": "ok", "event": packet}
-                except asyncio.TimeoutError:
-                    return {
-                        "status": "timeout",
-                        "message": "No RFID tag was detected.",
-                    }
+        try:
+            event = await read_tag_event(reader, writer, timeout)
+        except RfidCanceled:
+            return {"status": "canceled"}
+        if "status" in event:
+            return event
+        return {"status": "ok", "event": event}
 
     def post(self, request, *args, **kwargs):
+        rfid_cancel.clear()
         read_result = asyncio.run(
             self.read_tag(NabWebRfidReadView.READ_TIMEOUT)
         )
-        if read_result["status"] == "ok":
-            event = read_result["event"]
-            if event.get("support") in RECORDED_SUPPORTS:
-                tag_info = event.get("tag_info") or {}
-                record_tag(
-                    event["uid"],
-                    event["tech"],
-                    picture=event.get("picture"),
-                    app=event.get("app"),
-                    data=event.get("data"),
-                    karotz=tag_info.get("karotz"),
-                    seen_at=timezone.now(),
-                )
         return JsonResponse(read_result)
 
 
 class NabWebRfidWriteView(View):
-    WRITE_TIMEOUT = 30.0
+    WRITE_TIMEOUT = RFID_TIMEOUT
 
     async def write_tag(self, tech, uid, picture, app, data, timeout):
         return await NabdConnection.transaction(
@@ -365,38 +449,15 @@ class NabWebRfidWriteView(View):
             "data": data,
             "request_id": "rfid_write",
         }
-        packet_json = json.JSONEncoder().encode(packet)
-        packet = packet_json + "\r\n"
-        writer.write(packet.encode("utf8"))
-        await writer.drain()
-        while True:
-            try:
-                line = await asyncio.wait_for(reader.readline(), timeout)
-                packet = json.loads(line.decode("utf8"))
-                if (
-                    "type" in packet
-                    and packet["type"] == "response"
-                    and "request_id" in packet
-                    and packet["request_id"] == "rfid_write"
-                ):
-                    response = {
-                        "status": packet["status"],
-                        "rfid": {
-                            "tech": tech,
-                            "uid": uid,
-                            "picture": picture,
-                            "app": app,
-                            "data": data,
-                        },
-                    }
-                    if "message" in packet:
-                        response["message"] = packet["message"]
-                    return response
-            except asyncio.TimeoutError:
-                return {
-                    "status": "timeout",
-                    "message": "No RFID tag was detected.",
-                }
+        result = await rfid_write(reader, writer, packet, timeout)
+        result["rfid"] = {
+            "tech": tech,
+            "uid": uid,
+            "picture": picture,
+            "app": app,
+            "data": data,
+        }
+        return result
 
     def post(self, request, *args, **kwargs):
         if (
@@ -417,12 +478,19 @@ class NabWebRfidWriteView(View):
             data = request.POST["data"]
         else:
             data = ""
+        rfid_cancel.clear()
         write_result = asyncio.run(
             self.write_tag(
-                tech, uid, picture, app, data, NabWebRfidReadView.READ_TIMEOUT
+                tech,
+                uid,
+                picture,
+                app,
+                data,
+                NabWebRfidWriteView.WRITE_TIMEOUT,
             )
         )
         if write_result["status"] == "ok":
+            # The list shows written tags only.
             now = timezone.now()
             record_tag(
                 uid,
@@ -431,10 +499,65 @@ class NabWebRfidWriteView(View):
                 # "255" is the page's "None" application.
                 app=None if app == "255" else app,
                 data=data,
+                karotz=parse_karotz(request.POST.get("karotz")),
                 written_at=now,
                 seen_at=now,
             )
         return JsonResponse(write_result)
+
+
+class NabWebRfidResetView(View):
+    """
+    Erase pynab's data from a tag of the list (its Karotz block 7 is kept),
+    then forget it. The user puts the tag on the rabbit: nabd must read it
+    first, to know where pynab's data starts.
+    """
+
+    async def reset_tag(self, uid, timeout):
+        return await NabdConnection.transaction(
+            self._do_reset_tag, uid, timeout
+        )
+
+    async def _do_reset_tag(self, reader, writer, uid, timeout):
+        is_idle, error_msg = await check_is_idle_state(reader)
+        if not is_idle:
+            return error_msg
+        try:
+            event = await read_tag_event(reader, writer, timeout)
+        except RfidCanceled:
+            return {"status": "canceled"}
+        if "status" in event:
+            return event
+        if event["uid"] != uid:
+            return {"status": "other-tag", "uid": event["uid"]}
+        if event["tech"] != "st25tb":
+            return {"status": "unsupported"}
+        # Leave interactive mode: nabd writes tags when idle.
+        writer.write(
+            b'{"type":"mode","mode":"idle","events":[],'
+            b'"request_id":"idle"}\r\n'
+        )
+        await writer.drain()
+        await wait_for_packet(reader, 1.0, is_response("idle"))
+        packet = {
+            "type": "rfid_write",
+            "tech": event["tech"],
+            "uid": uid,
+            "clear": True,
+            "request_id": "rfid_clear",
+        }
+        return await rfid_write(reader, writer, packet, timeout)
+
+    def post(self, request, uid, *args, **kwargs):
+        if not Tag.objects.filter(uid=uid).exists():
+            return JsonResponse(
+                {"status": "error", "message": "Unknown tag."}, status=404
+            )
+        rfid_cancel.clear()
+        result = asyncio.run(self.reset_tag(uid, RFID_TIMEOUT))
+        if result["status"] == "ok":
+            Tag.objects.filter(uid=uid).delete()
+        return JsonResponse(result)
 
 
 class NabWebRfidTagsView(View):

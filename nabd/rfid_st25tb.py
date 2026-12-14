@@ -153,6 +153,16 @@ def max_app_data_length(header_block: int) -> int:
     return (LAST_USER_BLOCK - header_block) * 4
 
 
+def clear_blocks(header_block: int) -> bytes:
+    """
+    Blocks to write to erase pynab's data from header_block on: a block 7
+    holding a Karotz value is kept, as pynab's header is then in block 8.
+    """
+    return BLANK_BLOCK.to_bytes(4, "little") * (
+        LAST_USER_BLOCK - header_block + 1
+    )
+
+
 def encode_blocks(
     picture: int, app: int, data: Optional[bytes], header_block: int
 ) -> bytes:

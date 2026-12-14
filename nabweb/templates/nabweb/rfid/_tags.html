@@ -19,14 +19,21 @@
               </thead>
               <tbody>
                 {% for tag in tags %}
-                <tr data-uid="{{ tag.uid }}" data-url="{% url 'rfid.tag' tag.uid %}">
+                <tr data-uid="{{ tag.uid }}" data-url="{% url 'rfid.tag' tag.uid %}" data-reset-url="{% url 'rfid.reset' tag.uid %}">
                   <td class="align-middle"><img src="/static/nabweb/ztamps/{{ tag.picture }}.jpg" width="40" height="40" alt=""/></td>
                   <td class="align-middle"><input type="text" class="form-control form-control-sm tag-name" maxlength="64" value="{{ tag.name }}" placeholder="{% trans "Name this tag" %}"/></td>
                   <td class="align-middle">{{ tag.description }}</td>
                   <td class="align-middle">{% if tag.app %}{% trans tag.app %}{% else %}{% trans "None" %}{% endif %}</td>
                   <td class="align-middle"><code class="small">{{ tag.uid }}</code></td>
                   <td class="align-middle">{% if tag.written_at %}{{ tag.written_at|date:"SHORT_DATETIME_FORMAT" }}{% else %}{% trans "Never" %}{% endif %}</td>
-                  <td class="align-middle text-right"><button type="button" class="btn btn-sm btn-outline-danger forget-tag-button">{% trans "Forget" %}</button></td>
+                  <td class="align-middle text-right text-nowrap">
+                    {% if tag.tech == "st25tb" %}
+                    <button type="button" class="btn btn-sm btn-outline-danger reset-tag-button">{% trans "Reset" context "rfid tag" %}</button>
+                    {% else %}
+                    <button type="button" class="btn btn-sm btn-outline-danger disabled" title="{% trans "Only Violet and Karotz tags can be reset" %}">{% trans "Reset" context "rfid tag" %}</button>
+                    {% endif %}
+                    <button type="button" class="btn btn-sm btn-outline-secondary forget-tag-button">{% trans "Forget" %}</button>
+                  </td>
                 </tr>
                 {% endfor %}
               </tbody>

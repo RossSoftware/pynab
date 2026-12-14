@@ -754,6 +754,65 @@ class TestRfid(TestNabdBase):
             s1.close()
 
 
+class TestRfidWriteOptions(TestNabdBase):
+    def test_clear_rfid(self):
+        s1 = self.service_socket()
+        try:
+            s1.readline()  # state packet
+            packet = (
+                '{"type":"rfid_write","tech":"st25tb",'
+                '"uid":"d0:02:18:01:02:03:04:05","clear":true,'
+                '"request_id":"rfid_clear_id"}\r\n'
+            )
+            s1.write(packet.encode("utf8"))
+            packet_j = json.loads(s1.readline().decode("utf8"))
+            self.assertEqual(packet_j["type"], "response")
+            self.assertEqual(packet_j["request_id"], "rfid_clear_id")
+            self.assertEqual(packet_j["status"], "ok")
+            rfid = self.nabd.nabio.rfid
+            self.assertEqual(
+                rfid.called_list[1],
+                "clear(17,b'\\xd0\\x02\\x18\\x01\\x02\\x03\\x04\\x05')",
+            )
+        finally:
+            s1.close()
+
+    def test_write_without_picture_is_refused(self):
+        s1 = self.service_socket()
+        try:
+            s1.readline()  # state packet
+            packet = (
+                '{"type":"rfid_write","tech":"st25tb",'
+                '"uid":"d0:02:18:01:02:03:04:05",'
+                '"request_id":"rfid_write_id"}\r\n'
+            )
+            s1.write(packet.encode("utf8"))
+            packet_j = json.loads(s1.readline().decode("utf8"))
+            self.assertEqual(packet_j["status"], "error")
+        finally:
+            s1.close()
+
+    def test_cancel_rfid_write(self):
+        self.nabd.nabio.rfid.block_writes = True
+        s1 = self.service_socket()
+        try:
+            s1.readline()  # state packet
+            packet = (
+                '{"type":"rfid_write","tech":"st25tb",'
+                '"uid":"d0:02:18:01:02:03:04:05","picture":42,'
+                '"app":"nabtaichid","request_id":"rfid_write_id"}\r\n'
+            )
+            s1.write(packet.encode("utf8"))
+            time.sleep(0.5)
+            s1.write(b'{"type":"cancel","request_id":"rfid_write_id"}\r\n')
+            packet_j = json.loads(s1.readline().decode("utf8"))
+            self.assertEqual(packet_j["type"], "response")
+            self.assertEqual(packet_j["request_id"], "rfid_write_id")
+            self.assertEqual(packet_j["status"], "canceled")
+        finally:
+            s1.close()
+
+
 class AsrMock:
     def decode_chunk(self, samples, finalize):
         pass

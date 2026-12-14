@@ -216,6 +216,13 @@ class RfidMock(Rfid):
         self.called_list.append(f"write({tech},{uid},{picture},{app},{data})")
         if hasattr(self, "write_handler"):
             return self.write_handler(tech, uid, picture, app, data)
+        if getattr(self, "block_writes", False):
+            # Wait for the tag forever (until canceled).
+            await asyncio.sleep(3600)
+        return True
+
+    async def clear(self, tech, uid):
+        self.called_list.append(f"clear({tech},{uid})")
         return True
 
     def enable_polling(self):

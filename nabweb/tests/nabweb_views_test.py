@@ -11,8 +11,13 @@ from nabcommon import nabservice
 from nabweb.models import Tag
 from nabweb.views import (
     NabWebRfidReadView,
+    NabWebRfidResetView,
     NabWebRfidView,
     NabWebRfidWriteView,
+    RfidCanceled,
+    is_response,
+    rfid_cancel,
+    wait_for_packet,
 )
 
 
@@ -398,9 +403,10 @@ class TestShutdownView(TestNabdClientBase):
 
 
 class TestRfidTagList(TestCase):
-    """The NFC page's list of tags, filled by the read and write views."""
+    """The NFC page's list of tags, filled by the write view."""
 
     UID = "d0:02:1a:35:03:94:1d:bf"
+    KAROTZ = {"app": 0, "type": "flat", "pict": 0, "color": "dark_red"}
 
     def read(self, event):
         result = {"status": "ok", "event": event}
@@ -409,23 +415,23 @@ class TestRfidTagList(TestCase):
         ):
             return Client().post("/rfid/read")
 
-    def write(self, status="ok"):
+    def write(self, status="ok", data="\x02", karotz=None):
         result = {"status": status}
+        post = {
+            "tech": "st25tb",
+            "uid": self.UID,
+            "picture": "60",
+            "app": "nabweatherd",
+            "data": data,
+        }
+        if karotz is not None:
+            post["karotz"] = karotz
         with mock.patch.object(
             NabWebRfidWriteView,
             "write_tag",
             mock.AsyncMock(return_value=result),
         ):
-            return Client().post(
-                "/rfid/write",
-                {
-                    "tech": "st25tb",
-                    "uid": self.UID,
-                    "picture": "60",
-                    "app": "nabweatherd",
-                    "data": "\x02",
-                },
-            )
+            return Client().post("/rfid/write", post)
 
     def test_nfc_alias(self):
         for url in ("/rfid/", "/nfc/"):
@@ -436,73 +442,45 @@ class TestRfidTagList(TestCase):
             )
             self.assertIn("tags", response.context)
 
-    def test_read_records_tag(self):
-        self.read(
+    def test_read_records_nothing(self):
+        response = self.read(
             {
                 "type": "rfid_event",
                 "tech": "st25tb",
                 "uid": self.UID,
                 "event": "detected",
                 "support": "empty",
-                "tag_info": {
-                    "karotz": {
-                        "app": 0,
-                        "type": "flat",
-                        "pict": 0,
-                        "color": "dark_red",
-                    }
-                },
+                "tag_info": {"karotz": self.KAROTZ},
             }
         )
-        tag = Tag.objects.get(uid=self.UID)
-        self.assertEqual(tag.tech, "st25tb")
-        self.assertIsNone(tag.picture)
-        self.assertEqual(tag.karotz["color"], "dark_red")
-        self.assertIsNotNone(tag.seen_at)
-        self.assertIsNone(tag.written_at)
-        # Listed with the picture of its Karotz type and color.
-        tags = NabWebRfidView.get_tags([])
-        self.assertEqual(tags[0]["picture"], 60)
-        self.assertEqual(tags[0]["description"], "Flatanoz bordeaux")
-
-    def test_read_skips_unknown_tags(self):
-        self.read(
-            {
-                "type": "rfid_event",
-                "tech": "st25tb",
-                "uid": self.UID,
-                "event": "detected",
-                "support": "unknown",
-            }
-        )
+        self.assertEqual(response.json()["status"], "ok")
         self.assertFalse(Tag.objects.exists())
 
     def test_write_records_tag(self):
-        self.write()
+        self.write(karotz=json.dumps(self.KAROTZ))
         tag = Tag.objects.get(uid=self.UID)
+        self.assertEqual(tag.tech, "st25tb")
         self.assertEqual(tag.picture, 60)
         self.assertEqual(tag.app, "nabweatherd")
         self.assertEqual(bytes(tag.data), b"\x02")
+        self.assertEqual(tag.karotz, self.KAROTZ)
         self.assertIsNotNone(tag.written_at)
         tags = NabWebRfidView.get_tags(
             [{"app": "nabweatherd", "name": "Weather"}]
         )
         self.assertEqual(tags[0]["app"], "Weather")
+        # Described by its Karotz type and color.
+        self.assertEqual(tags[0]["description"], "Flatanoz bordeaux")
 
-    def test_read_records_nul_data(self):
+    def test_write_ignores_bad_karotz_value(self):
+        self.write(karotz='{"type": "flat"}')
+        self.assertIsNone(Tag.objects.get(uid=self.UID).karotz)
+        self.write(karotz="not json")
+        self.assertIsNone(Tag.objects.get(uid=self.UID).karotz)
+
+    def test_write_records_nul_data(self):
         # nabsurprised writes "\x03\x00": PostgreSQL refuses NUL in text.
-        self.read(
-            {
-                "type": "rfid_event",
-                "tech": "st25tb",
-                "uid": self.UID,
-                "event": "detected",
-                "support": "formatted",
-                "picture": 12,
-                "app": "nabsurprised",
-                "data": "\x03\x00",
-            }
-        )
+        self.write(data="\x03\x00")
         self.assertEqual(
             bytes(Tag.objects.get(uid=self.UID).data), b"\x03\x00"
         )
@@ -510,6 +488,39 @@ class TestRfidTagList(TestCase):
     def test_failed_write_records_nothing(self):
         self.write(status="timeout")
         self.assertFalse(Tag.objects.exists())
+        self.write(status="canceled")
+        self.assertFalse(Tag.objects.exists())
+
+    def reset(self, result):
+        with mock.patch.object(
+            NabWebRfidResetView,
+            "reset_tag",
+            mock.AsyncMock(return_value=result),
+        ):
+            return Client().post(f"/rfid/tags/{self.UID}/reset")
+
+    def test_reset_forgets_tag(self):
+        Tag.objects.create(uid=self.UID, tech="st25tb")
+        response = self.reset({"status": "ok"})
+        self.assertEqual(response.json()["status"], "ok")
+        self.assertFalse(Tag.objects.exists())
+
+    def test_failed_reset_keeps_tag(self):
+        Tag.objects.create(uid=self.UID, tech="st25tb")
+        for status in ("timeout", "canceled", "other-tag", "error"):
+            response = self.reset({"status": status})
+            self.assertEqual(response.json()["status"], status)
+            self.assertTrue(Tag.objects.exists())
+
+    def test_reset_unknown_tag(self):
+        self.assertEqual(self.reset({"status": "ok"}).status_code, 404)
+
+    def test_cancel(self):
+        rfid_cancel.clear()
+        response = Client().post("/rfid/cancel")
+        self.assertEqual(response.json()["status"], "ok")
+        self.assertTrue(rfid_cancel.is_set())
+        rfid_cancel.clear()
 
     def test_tags_fragment(self):
         Tag.objects.create(uid=self.UID, tech="st25tb", name="Bordeaux")
@@ -532,3 +543,40 @@ class TestRfidTagList(TestCase):
         self.assertFalse(Tag.objects.exists())
         self.assertEqual(Client().delete(url).status_code, 404)
         self.assertEqual(Client().post(url, {"name": "x"}).status_code, 404)
+
+
+class TestWaitForPacket(TestCase):
+    def stream(self, *lines):
+        reader = asyncio.StreamReader()
+        for line in lines:
+            reader.feed_data(line)
+        return reader
+
+    def test_matching_packet(self):
+        async def run():
+            reader = self.stream(
+                b'{"type":"state","state":"idle"}\r\n',
+                b'{"type":"response","request_id":"x","status":"ok"}\r\n',
+            )
+            return await wait_for_packet(reader, 1.0, is_response("x"))
+
+        rfid_cancel.clear()
+        self.assertEqual(asyncio.run(run())["status"], "ok")
+
+    def test_timeout(self):
+        async def run():
+            return await wait_for_packet(self.stream(), 0.2, is_response("x"))
+
+        rfid_cancel.clear()
+        self.assertIsNone(asyncio.run(run()))
+
+    def test_canceled(self):
+        async def run():
+            return await wait_for_packet(self.stream(), 10.0, is_response("x"))
+
+        rfid_cancel.set()
+        try:
+            with self.assertRaises(RfidCanceled):
+                asyncio.run(run())
+        finally:
+            rfid_cancel.clear()

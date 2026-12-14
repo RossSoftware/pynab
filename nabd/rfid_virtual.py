@@ -25,6 +25,10 @@ class RfidVirtual(Rfid):
         data_str = data.hex() if data else ""
         print(f"rfid.write({tech}, {uid.hex()}, {picture}, {app}, {data_str})")
 
+    async def clear(self, tech: TagTechnology, uid: bytes) -> bool:
+        print(f"rfid.clear({tech}, {uid.hex()})")
+        return True
+
     def enable_polling(self):
         print("rfid.enable_polling()")
 

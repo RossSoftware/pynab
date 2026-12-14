@@ -277,6 +277,38 @@ class RfidDev(Rfid):  # pragma: no cover
         except ValueError as err:
             logging.error(f"RFID write refused: {err}")
             return False
+        return await self._write_blocks(
+            uid, header_block, write_data, picture, app
+        )
+
+    async def clear(self, tech: TagTechnology, uid: bytes) -> bool:
+        if self.__fd is None:
+            return False
+        if tech != TagTechnology.ST25TB:
+            return False
+        header_block = self.__header_blocks.get(bytes(uid))
+        if header_block is None:
+            logging.error(
+                f"RFID clear refused: tag {uid.hex()} was not read first"
+            )
+            return False
+        return await self._write_blocks(
+            uid,
+            header_block,
+            rfid_st25tb.clear_blocks(header_block),
+            None,
+            None,
+        )
+
+    async def _write_blocks(
+        self,
+        uid: bytes,
+        header_block: int,
+        write_data: bytes,
+        picture: Optional[int],
+        app: Optional[int],
+    ) -> bool:
+        """Write blocks from header_block on, then check them."""
         # The removal timer would switch back to polling mid-write.
         self._cancel_timer()
         self.__state = RfidDevState.WRITING_BLOCKS

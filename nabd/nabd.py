@@ -109,9 +109,9 @@ class Nabd:
             "left": Nabd.INIT_EAR_POSITION,
             "right": Nabd.INIT_EAR_POSITION,
         }
-        self.info: Dict[
-            str, Animation
-        ] = {}  # Info persists across service connections.
+        self.info: Dict[str, Animation] = (
+            {}
+        )  # Info persists across service connections.
         self.state = State.IDLE
         # Dictionary of writers, i.e. connected services
         # For each writer, value is the list of registered events
@@ -124,6 +124,11 @@ class Nabd:
         self._ears_moved_task: Optional[asyncio.Future] = None
         self.playing_cancelable = False
         self.playing_request_id: Optional[str] = None
+        # The rfid_write being done: (request_id, writer, task), so that
+        # the service that sent it can cancel it.
+        self.rfid_write_task: Optional[
+            Tuple[Optional[str], asyncio.StreamWriter, asyncio.Future]
+        ] = None
         # ASR: recording starts after the listen sound; a button release
         # during that sound is deferred until recording has started.
         self.asr_recording = False
@@ -561,7 +566,14 @@ class Nabd:
         """Process a cancel packet"""
         if "request_id" in packet:
             request_id = packet["request_id"]
-            if self.playing_request_id == request_id:
+            if (
+                self.rfid_write_task is not None
+                and self.rfid_write_task[0] == request_id
+                and self.rfid_write_task[1] == writer
+            ):
+                # The rfid_write gets the "canceled" response.
+                self.rfid_write_task[2].cancel()
+            elif self.playing_request_id == request_id:
                 if self.playing_cancelable:
                     self.playing_canceled = True
                     await self.nabio.cancel()
@@ -779,23 +791,35 @@ class Nabd:
             return
         tech = TagTechnology[packet["tech"].upper()]
         uid = bytes.fromhex(packet["uid"].replace(":", ""))
-        picture = packet["picture"]
-        app_str = packet["app"]
-        app = self._get_rfid_app_id(app_str)
-        if "data" in packet:
-            data: Optional[bytes] = packet["data"].encode("utf8")
+        if packet.get("clear", False):
+            operation = self.nabio.rfid.clear(tech, uid)
         else:
-            data = None
+            picture = packet["picture"]
+            app_str = packet["app"]
+            app = self._get_rfid_app_id(app_str)
+            if "data" in packet:
+                data: Optional[bytes] = packet["data"].encode("utf8")
+            else:
+                data = None
+            operation = self.nabio.rfid.write(tech, uid, picture, app, data)
         if "timeout" in packet:
             timeout: Union[int, float] = packet["timeout"]
         else:
             timeout = DEFAULT_RFID_TIMEOUT
         self.nabio.rfid_awaiting_feedback()
+        task = asyncio.ensure_future(
+            asyncio.wait_for(operation, timeout=timeout)
+        )
+        self.rfid_write_task = (packet.get("request_id"), writer, task)
         try:
-            success = await asyncio.wait_for(
-                self.nabio.rfid.write(tech, uid, picture, app, data),
-                timeout=timeout,
-            )
+            try:
+                success = await task
+            except asyncio.CancelledError:
+                if not task.cancelled():
+                    raise
+                # Canceled by the service (cancel packet).
+                self.write_response_packet(packet, STATUS_CANCELED, writer)
+                return
             if success:
                 self.write_response_packet(
                     packet, {"status": "ok", "uid": packet["uid"]}, writer
@@ -830,6 +854,7 @@ class Nabd:
                 writer,
             )
         finally:
+            self.rfid_write_task = None
             self.nabio.rfid_done_feedback()
 
     def __check_rfid_write_packet(
@@ -837,8 +862,10 @@ class Nabd:
     ) -> Optional[RfidWritePacket]:
         if (
             "uid" in packet
-            and "picture" in packet
-            and "app" in packet
+            and (
+                packet.get("clear", False)
+                or ("picture" in packet and "app" in packet)
+            )
             and "tech" in packet
             and packet["tech"].upper() in TagTechnology.__members__
         ):

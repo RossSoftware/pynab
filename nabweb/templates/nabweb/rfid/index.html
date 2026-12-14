@@ -35,6 +35,22 @@
       </div>
     </div>
   </div>
+  <div class="modal" tabindex="-1" role="dialog" id="resetTagModal">
+    <div class="modal-dialog modal-dialog-centered" role="document">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">{% trans "Reset this tag" %}</h5>
+        </div>
+        <div class="modal-body">
+          {% trans "Erase this tag's configuration and remove it from the list? Put it under your Nabaztag's nose when it turns red. Violet and Karotz information (type and color) is kept." %}
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-danger confirmed-reset-button" data-dismiss="modal">{% trans "Yes" %}</button>
+          <button type="button" class="btn btn-secondary" data-dismiss="modal">{% trans "No" %}</button>
+        </div>
+      </div>
+    </div>
+  </div>
   <div class="row justify-content-center">
     <div class="col-xl-8 col-lg-10 col-md-10 mb-3">
       <div class="card">
@@ -117,6 +133,7 @@
                     </div>
                   </div>
                   <input type="hidden" name="data" value=""/>
+                  <input type="hidden" name="karotz" value=""/>
                 </form>
                 <form onsubmit="event.preventDefault();" class="rfid-data-form supported-rfid-form d-none">
                   {% for service in rfid_services %}
@@ -134,6 +151,7 @@
         <div class="card-footer">
           {% if rfid_support.available %}
             <button type="submit" class="btn btn-primary configure-tag-button"><span class="first-tag">{% trans "Configure tag" %}</span><span class="another-tag d-none">{% trans "Configure another tag" %}</span><span class="spinner d-none"> <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span></span></button>
+            <button type="button" class="btn btn-outline-secondary cancel-wait-button d-none">{% trans "Cancel" %}</button>
             <button type="submit" class="btn btn-danger write-tag-button float-right d-none"><span class="first-tag">{% trans "Write tag" %}</span><span class="spinner d-none"> <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span></span></button>
           {% else %}
             <button type="submit" class="btn btn-primary configure-tag-button disabled">{% trans "Configure tag" %}</button>
@@ -145,6 +163,12 @@
   {% if rfid_support.available %}
   <div class="row justify-content-center">
     <div class="col-xl-8 col-lg-10 col-md-10 mb-3">
+      <div class="alert alert-info reset-status d-none" role="alert">
+        <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+        {% trans "Put the tag under your Nabaztag's nose when it turns red." %}
+        <button type="button" class="btn btn-sm btn-outline-secondary cancel-wait-button float-right">{% trans "Cancel" %}</button>
+      </div>
+      <div class="alert reset-result d-none" role="alert"></div>
       <div class="card tags-card">
         {% include "nabweb/rfid/_tags.html" %}
       </div>
@@ -298,6 +322,9 @@
         function setupForm(rfidEvent) {
           $("#staticUID").val(rfidEvent.uid);
           $("#staticTech").val(rfidEvent.tech);
+          // Saved in the list of tags once the tag is written.
+          var karotzInfo = rfidEvent.tag_info && rfidEvent.tag_info.karotz;
+          $(".configure-form input[name='karotz']").val(karotzInfo ? JSON.stringify(karotzInfo) : "");
           var status;
           var supported = false;
           var foreignDataAlert = false;
@@ -360,10 +387,12 @@
           $("#staticStatus").val(status);
         }
 
+        var cancelBtn = $(".card-footer .cancel-wait-button");
         configureBtn.on("click", function() {
           initState();
           configureBtn.addClass("disabled");
           configureBtn.find(".spinner").removeClass("d-none");
+          cancelBtn.removeClass("d-none");
           $.ajax({
             url: "{% url 'rfid.read' %}",
             beforeSend: function (xhr, settings) {
@@ -373,20 +402,23 @@
             type: "POST",
             success: function (data) {
               configureBtn.find(".spinner").addClass("d-none");
+              cancelBtn.addClass("d-none");
               if (data.status == "timeout") {
                   readTimeoutState();
               } else if (data.status == "error") {
                   readErrorState(data.message);
+              } else if (data.status == "canceled") {
+                  initState();
               } else if (data.status == "ok") {
                   readOkState();
                   setupForm(data.event);
-                  refreshTags();
               } else {
                   readErrorState("{% trans "Unknown response: " %}" + data.status);
               }
             },
             error: function (error) {
               configureBtn.find(".spinner").addClass("d-none");
+              cancelBtn.addClass("d-none");
               readErrorState("{% trans "An unknown server error occurred" %}");
             }
           });
@@ -431,6 +463,7 @@
           }
         }
         function do_write_tag() {
+          cancelBtn.removeClass("d-none");
           postData = $(".configure-form").serialize();
           $.ajax({
             url: "{% url 'rfid.write' %}",
@@ -442,10 +475,14 @@
             data: postData,
             success: function (data) {
               writeBtn.find(".spinner").addClass("d-none");
+              cancelBtn.addClass("d-none");
               if (data.status == "timeout") {
                   writeTimeoutState();
               } else if (data.status == "error") {
                   writeErrorState(data.message);
+              } else if (data.status == "canceled") {
+                  readOkState();
+                  writeBtn.removeClass("disabled");
               } else if (data.status == "ok") {
                   writeOkState();
                   refreshTags();
@@ -455,6 +492,7 @@
             },
             error: function () {
               writeBtn.find(".spinner").addClass("d-none");
+              cancelBtn.addClass("d-none");
               writeErrorState("{% trans "An unknown server error occurred" %}");
             }
           });
@@ -482,6 +520,68 @@
             $(".tags-card").html(html);
           });
         }
+        // Stop waiting for a tag (configure, write or reset).
+        $(".cancel-wait-button").on("click", function() {
+          $.ajax({
+            url: "{% url 'rfid.cancel' %}",
+            beforeSend: function (xhr, settings) {
+              xhr.setRequestHeader("X-CSRFToken", "{{ csrf_token }}");
+            },
+            dataType: 'json',
+            type: "POST"
+          });
+        });
+
+        var resetRow = null;
+        function resetResult(kind, message) {
+          $(".reset-status").addClass("d-none");
+          $(".reset-result").removeClass("alert-success alert-danger d-none").addClass(kind).text(message);
+        }
+        $(document).on("click", ".reset-tag-button", function() {
+          resetRow = $(this).closest("tr");
+          $('#resetTagModal').modal();
+        });
+        $(".confirmed-reset-button").on("click", function() {
+          if (resetRow === null) {
+            return;
+          }
+          var row = resetRow;
+          resetRow = null;
+          $(".reset-result").addClass("d-none");
+          $(".reset-status").removeClass("d-none");
+          $(".reset-tag-button, .configure-tag-button").addClass("disabled");
+          $.ajax({
+            url: row.data("reset-url"),
+            beforeSend: function (xhr, settings) {
+              xhr.setRequestHeader("X-CSRFToken", "{{ csrf_token }}");
+            },
+            dataType: 'json',
+            type: "POST",
+            success: function (data) {
+              if (data.status == "ok") {
+                resetResult("alert-success", "{% trans "The tag was reset and removed from the list." %}");
+                refreshTags();
+              } else if (data.status == "canceled") {
+                $(".reset-status").addClass("d-none");
+              } else if (data.status == "timeout") {
+                resetResult("alert-danger", "{% trans "No tag was detected." %}");
+              } else if (data.status == "other-tag") {
+                resetResult("alert-danger", "{% trans "This is another tag: put the tag of this line under your Nabaztag's nose." %}");
+              } else if (data.status == "unsupported") {
+                resetResult("alert-danger", "{% trans "Only Violet and Karotz tags can be reset" %}");
+              } else {
+                resetResult("alert-danger", data.message || "{% trans "The tag could not be reset." %}");
+              }
+            },
+            error: function () {
+              resetResult("alert-danger", "{% trans "An unknown server error occurred" %}");
+            },
+            complete: function () {
+              $(".reset-tag-button, .configure-tag-button").removeClass("disabled");
+            }
+          });
+        });
+
         $(document).on("change", ".tag-name", function() {
           var input = $(this);
           var row = input.closest("tr");

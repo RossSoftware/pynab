@@ -102,6 +102,17 @@ class Rfid(object, metaclass=abc.ABCMeta):
         """
         raise NotImplementedError("Should have implemented")
 
+    async def clear(self, tech: TagTechnology, uid: bytes) -> bool:
+        """
+        Erase pynab's data from the tag with the given uid. Only ST25TB tags
+        read since nabd started can be erased: where pynab's data starts
+        (block 7, or 8 after a Karotz block 7) comes from that read.
+        A Karotz block 7 is kept.
+        Cancelleable (would rethrow a CancelledError)
+        Returns True if the tag was erased.
+        """
+        return False
+
     @abc.abstractmethod
     def enable_polling(self):
         """

@@ -259,6 +259,34 @@ class TestRfidDevKarotzTag(TestCase):
 
         self.assertTrue(self.loop.run_until_complete(write()))
 
+    def test_clear_keeps_block7(self):
+        self._detect()
+
+        async def clear():
+            task = asyncio.ensure_future(
+                self.dev.clear(TagTechnology.ST25TB, self.UID)
+            )
+            await asyncio.sleep(0)
+            command = self._commands_sent()
+            self.assertEqual(command[0:9], b"W" + self.UID_LE)
+            self.assertEqual(command[9:18], b"\x08" + bytes(range(8, 16)))
+            written = command[18:]
+            self.assertEqual(written, b"\xFF" * 32)
+            self.reader_sock.sendall(b"W\x08" + written)
+            self.dev._do_read()
+            return await task
+
+        self.assertTrue(self.loop.run_until_complete(clear()))
+
+    def test_clear_unread_tag_is_refused(self):
+        with self.assertLogs(level="ERROR"):
+            self.assertFalse(
+                self.loop.run_until_complete(
+                    self.dev.clear(TagTechnology.ST25TB, self.UID)
+                )
+            )
+        self.assertEqual(self._commands_sent(), b"")
+
     def test_too_long_data_is_refused(self):
         self._detect()
         with self.assertLogs(level="ERROR"):

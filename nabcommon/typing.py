@@ -168,11 +168,13 @@ else:
     class _RfidWritePacketBase(TypedDict):
         type: Literal["rfid_write"]
         uid: str
-        picture: int
-        app: int
         tech: str
 
     class RfidWritePacket(_RfidWritePacketBase, total=False):
+        # picture and app are required unless clear is true.
+        picture: int
+        app: int
+        clear: bool
         request_id: str
         timeout: _Number
         data: str

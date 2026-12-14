@@ -23,7 +23,9 @@ from django.views.generic import TemplateView
 
 from .views import (
     NabWebHardwareTestView,
+    NabWebRfidCancelView,
     NabWebRfidReadView,
+    NabWebRfidResetView,
     NabWebRfidTagsView,
     NabWebRfidTagView,
     NabWebRfidView,
@@ -47,7 +49,13 @@ urlpatterns: List[Union[URLResolver, URLPattern]] = [
     path("nfc/", NabWebRfidView.as_view()),
     path("rfid/read", NabWebRfidReadView.as_view(), name="rfid.read"),
     path("rfid/write", NabWebRfidWriteView.as_view(), name="rfid.write"),
+    path("rfid/cancel", NabWebRfidCancelView.as_view(), name="rfid.cancel"),
     path("rfid/tags", NabWebRfidTagsView.as_view(), name="rfid.tags"),
+    path(
+        "rfid/tags/<str:uid>/reset",
+        NabWebRfidResetView.as_view(),
+        name="rfid.reset",
+    ),
     path("rfid/tags/<str:uid>", NabWebRfidTagView.as_view(), name="rfid.tag"),
     path(
         "system-info/test/<test>",

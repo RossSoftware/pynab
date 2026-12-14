@@ -181,7 +181,7 @@ Annule une commande en cours d'exécution (ou programmée).
 
 - `{"type":"cancel","request_id":request_id}`
 
-Le slot `"request_id"` est requis et correspond au slot `"request_id"` de la commande passée. Ne fonctionne que pour les commandes et les messages, pas pour les autres paquets.
+Le slot `"request_id"` est requis et correspond au slot `"request_id"` de la commande passée. Ne fonctionne que pour les commandes, les messages et les paquets `rfid_write`, pas pour les autres paquets.
 
 ## Paquets `wakeup`
 
@@ -311,6 +311,13 @@ Le statut `"error"` signifie une erreur dans le protocole. `class` et `message` 
 ## Paquets `rfid_write`
 
 Utilisés en interne pour la configuration des tags RFID.
+
+- `{"type":"rfid_write","request_id":request_id,"tech":tech,"uid":uid,"picture":picture,"app":app,"data":data,"timeout":timeout}`
+- `{"type":"rfid_write","request_id":request_id,"tech":tech,"uid":uid,"clear":true,"timeout":timeout}`
+
+Avec `"clear":true`, nabd efface les données de pynab du tag au lieu de l'écrire (`"picture"`, `"app"` et `"data"` sont alors inutiles). Seuls les tags `"st25tb"` lus depuis le démarrage de nabd peuvent être effacés: la lecture indique où commencent les données de pynab. Le bloc 7 d'un tag Karotz est conservé.
+
+Un paquet `cancel` avec le même `"request_id"`, envoyé par le même service, arrête l'attente du tag: la réponse est alors `{"type":"response","request_id":request_id,"status":"canceled"}`.
 
 ## Paquets `gestalt`, `test`, `config-update` et `shutdown`
 

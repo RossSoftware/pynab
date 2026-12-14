@@ -170,3 +170,34 @@ class TestRfidNFCDevKarotzTag(TestCase):
             return await task
 
         self.assertTrue(self.loop.run_until_complete(write()))
+
+    def test_clear_keeps_block7(self):
+        self._read()
+
+        async def clear():
+            task = asyncio.ensure_future(
+                self.dev.clear(TagTechnology.ST25TB, self.UID)
+            )
+            await asyncio.sleep(0)
+            writing = self.fsm.state.process_selected_tag(
+                nfcdev.NFCTagType.ST25TB, self.tag_info
+            )
+            self.assertEqual(
+                list(writing._NFCDevStateST25TBWriteBlocks__blocks),
+                list(range(8, 16)),
+            )
+            self.assertEqual(
+                writing._NFCDevStateST25TBWriteBlocks__data, b"\xFF" * 32
+            )
+            self.fsm.set_state(writing.success())
+            return await task
+
+        self.assertTrue(self.loop.run_until_complete(clear()))
+
+    def test_clear_unread_tag_is_refused(self):
+        with self.assertLogs(level="ERROR"):
+            self.assertFalse(
+                self.loop.run_until_complete(
+                    self.dev.clear(TagTechnology.ST25TB, self.UID)
+                )
+            )
