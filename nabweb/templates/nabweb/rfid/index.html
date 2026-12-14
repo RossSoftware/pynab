@@ -42,7 +42,7 @@
           <h5 class="modal-title">{% trans "Reset this tag" %}</h5>
         </div>
         <div class="modal-body">
-          {% trans "Erase this tag's configuration and remove it from the list? Put it under your Nabaztag's nose when it turns red. Violet and Karotz information (type and color) is kept." %}
+          {% trans "Erase this tag's configuration and remove it from the list? Put it under your Nabaztag's nose when it turns red, and leave it there until the confirmation. Violet and Karotz information (type and color) is kept." %}
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-danger confirmed-reset-button" data-dismiss="modal">{% trans "Yes" %}</button>
@@ -165,7 +165,7 @@
     <div class="col-xl-8 col-lg-10 col-md-10 mb-3">
       <div class="alert alert-info reset-status d-none" role="alert">
         <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
-        {% trans "Put the tag under your Nabaztag's nose when it turns red." %}
+        {% trans "Put the tag under your Nabaztag's nose when it turns red, and leave it there until the confirmation." %}
         <button type="button" class="btn btn-sm btn-outline-secondary cancel-wait-button float-right">{% trans "Cancel" %}</button>
       </div>
       <div class="alert reset-result d-none" role="alert"></div>
@@ -565,6 +565,8 @@
                 $(".reset-status").addClass("d-none");
               } else if (data.status == "timeout") {
                 resetResult("alert-danger", "{% trans "No tag was detected." %}");
+              } else if (data.status == "removed") {
+                resetResult("alert-danger", "{% trans "The tag was removed too early: try again, and leave it under the nose until the confirmation." %}");
               } else if (data.status == "other-tag") {
                 resetResult("alert-danger", "{% trans "This is another tag: put the tag of this line under your Nabaztag's nose." %}");
               } else if (data.status == "unsupported") {

@@ -512,6 +512,29 @@ class TestRfidTagList(TestCase):
             self.assertEqual(response.json()["status"], status)
             self.assertTrue(Tag.objects.exists())
 
+    def test_reset_tag_lifted_too_early(self):
+        # Read, then lifted before nabd could erase it.
+        event = {"type": "rfid_event", "uid": self.UID, "tech": "st25tb"}
+        idle = {"type": "state", "state": "idle"}
+        view = NabWebRfidResetView()
+        writer = mock.Mock()
+        writer.drain = mock.AsyncMock()
+        with mock.patch(
+            "nabweb.views.check_is_idle_state",
+            mock.AsyncMock(return_value=(True, None)),
+        ), mock.patch(
+            "nabweb.views.read_tag_event", mock.AsyncMock(return_value=event)
+        ), mock.patch(
+            "nabweb.views.wait_for_packet", mock.AsyncMock(return_value=idle)
+        ), mock.patch(
+            "nabweb.views.rfid_write",
+            mock.AsyncMock(return_value={"status": "timeout"}),
+        ):
+            result = asyncio.run(
+                view._do_reset_tag(mock.Mock(), writer, self.UID, 1.0)
+            )
+        self.assertEqual(result["status"], "removed")
+
     def test_reset_unknown_tag(self):
         self.assertEqual(self.reset({"status": "ok"}).status_code, 404)
 

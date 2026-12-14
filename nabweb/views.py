@@ -550,7 +550,11 @@ class NabWebRfidResetView(View):
             "clear": True,
             "request_id": "rfid_clear",
         }
-        return await rfid_write(reader, writer, packet, timeout)
+        result = await rfid_write(reader, writer, packet, timeout)
+        if result["status"] == "timeout":
+            # Read, then lifted before nabd could erase it.
+            result["status"] = "removed"
+        return result
 
     def post(self, request, uid, *args, **kwargs):
         if not Tag.objects.filter(uid=uid).exists():
