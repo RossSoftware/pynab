@@ -263,7 +263,21 @@ class Nabd:
         Thread: idle_worker_loop
         """
         while True:
-            if "expiration" in item[0] and self.is_past(
+            if (
+                item[0]["type"] in ("mode", "rfid_write")
+                and item[1] not in self.service_writers
+            ):
+                # Its service left while it waited in the queue (the web
+                # page gave up or was canceled). Entering interactive mode
+                # for nobody would block nabd there, and nobody wants that
+                # tag written any more.
+                logging.debug(f"Dropped {item[0]['type']} of a gone service")
+                if len(self.idle_queue) == 0:
+                    await self.set_state(State.IDLE)
+                    break
+                else:
+                    item = self.idle_queue.popleft()
+            elif "expiration" in item[0] and self.is_past(
                 cast(CommandPacket, item[0])["expiration"]
             ):
                 self.write_response_packet(item[0], STATUS_EXPIRED, item[1])

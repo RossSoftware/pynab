@@ -286,6 +286,7 @@ async def check_is_idle_state(reader):
 rfid_cancel = threading.Event()
 RFID_CANCEL_POLL = 0.5
 RFID_TIMEOUT = 30.0
+RFID_MODE_TIMEOUT = 10.0
 
 
 class RfidCanceled(Exception):
@@ -339,7 +340,10 @@ async def read_tag_event(reader, writer, timeout):
     )
     writer.write(packet.encode("utf8"))
     await writer.drain()
-    response = await wait_for_packet(reader, 1.0, is_response("mode"))
+    # nabd answers once it is idle: after a sound it is playing, say.
+    response = await wait_for_packet(
+        reader, RFID_MODE_TIMEOUT, is_response("mode")
+    )
     if response is None or response.get("status", "ok") != "ok":
         return {"status": "error", "message": "Could not wait for a tag"}
     # Turn nose red to mean we're expecting a tag now
@@ -538,7 +542,7 @@ class NabWebRfidResetView(View):
             b'"request_id":"idle"}\r\n'
         )
         await writer.drain()
-        await wait_for_packet(reader, 1.0, is_response("idle"))
+        await wait_for_packet(reader, RFID_MODE_TIMEOUT, is_response("idle"))
         packet = {
             "type": "rfid_write",
             "tech": event["tech"],
@@ -557,6 +561,8 @@ class NabWebRfidResetView(View):
         result = asyncio.run(self.reset_tag(uid, RFID_TIMEOUT))
         if result["status"] == "ok":
             Tag.objects.filter(uid=uid).delete()
+        else:
+            logging.warning(f"Reset of tag {uid}: {result}")
         return JsonResponse(result)
 
 

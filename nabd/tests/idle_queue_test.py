@@ -22,6 +22,7 @@ class FakeNabd:
     def __init__(self, queue):
         self.idle_queue = BoundedQueue(queue)
         self.events = []
+        self.service_writers = {}
 
     def is_past(self, expiration):
         return False
@@ -58,3 +59,29 @@ class TestProcessIdleItem(unittest.TestCase):
             ],
         )
         self.assertEqual(len(fake.idle_queue), 0)
+
+    def test_requests_of_gone_services_are_dropped(self):
+        # The web page queued interactive mode, then gave up and closed its
+        # connection: nabd must not enter interactive mode for nobody.
+        interactive = (
+            {"type": "mode", "mode": "interactive", "request_id": "mode"},
+            "gone writer",
+        )
+        write = (
+            {"type": "rfid_write", "request_id": "write"},
+            "gone writer",
+        )
+        command = (
+            {"type": "command", "request_id": "command", "sequence": []},
+            None,
+        )
+        fake = FakeNabd([write, command])
+        asyncio.run(fake.process_idle_item(interactive))
+        self.assertEqual(
+            fake.events,
+            [
+                ("state", State.PLAYING),
+                ("perform", "command"),
+                ("state", State.IDLE),
+            ],
+        )
