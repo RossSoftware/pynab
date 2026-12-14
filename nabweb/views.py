@@ -3,6 +3,7 @@ import asyncio
 import base64
 import datetime
 import json
+import logging
 import os
 import platform
 import re
@@ -229,9 +230,19 @@ class NabWebRfidView(BaseView):
 RECORDED_SUPPORTS = ("formatted", "empty", "foreign-data")
 
 
-def record_tag(uid, tech, **fields):
-    """Create or update the copy of a tag listed on the NFC page."""
-    Tag.objects.update_or_create(uid=uid, defaults={"tech": tech, **fields})
+def record_tag(uid, tech, data=None, **fields):
+    """
+    Create or update the copy of a tag listed on the NFC page. The tag
+    itself was read or written: a failure here must not hide that.
+    """
+    if data is not None:
+        fields["data"] = data.encode("utf8")
+    try:
+        Tag.objects.update_or_create(
+            uid=uid, defaults={"tech": tech, **fields}
+        )
+    except Exception:
+        logging.exception(f"Could not record tag {uid}")
 
 
 async def check_is_idle_state(reader):

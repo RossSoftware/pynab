@@ -482,12 +482,30 @@ class TestRfidTagList(TestCase):
         tag = Tag.objects.get(uid=self.UID)
         self.assertEqual(tag.picture, 60)
         self.assertEqual(tag.app, "nabweatherd")
-        self.assertEqual(tag.data, "\x02")
+        self.assertEqual(bytes(tag.data), b"\x02")
         self.assertIsNotNone(tag.written_at)
         tags = NabWebRfidView.get_tags(
             [{"app": "nabweatherd", "name": "Weather"}]
         )
         self.assertEqual(tags[0]["app"], "Weather")
+
+    def test_read_records_nul_data(self):
+        # nabsurprised writes "\x03\x00": PostgreSQL refuses NUL in text.
+        self.read(
+            {
+                "type": "rfid_event",
+                "tech": "st25tb",
+                "uid": self.UID,
+                "event": "detected",
+                "support": "formatted",
+                "picture": 12,
+                "app": "nabsurprised",
+                "data": "\x03\x00",
+            }
+        )
+        self.assertEqual(
+            bytes(Tag.objects.get(uid=self.UID).data), b"\x03\x00"
+        )
 
     def test_failed_write_records_nothing(self):
         self.write(status="timeout")

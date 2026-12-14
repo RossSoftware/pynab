@@ -13,7 +13,9 @@ class Tag(models.Model):
     name = models.CharField(max_length=64, blank=True, default="")
     picture = models.IntegerField(null=True)
     app = models.CharField(max_length=64, null=True)
-    data = models.TextField(null=True)
+    # The tag's app data as nabd sends it, UTF-8 encoded: it often holds
+    # NUL characters, which PostgreSQL refuses in text.
+    data = models.BinaryField(null=True)
     karotz = models.JSONField(null=True)
     written_at = models.DateTimeField(null=True)
     seen_at = models.DateTimeField(null=True)
