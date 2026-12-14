@@ -146,43 +146,7 @@
   <div class="row justify-content-center">
     <div class="col-xl-8 col-lg-10 col-md-10 mb-3">
       <div class="card tags-card">
-        <div class="card-header">
-          <h5 class="card-title">{% trans "My tags" %}</h5>
-        </div>
-        <div class="card-body">
-          {% if tags %}
-          <div class="table-responsive">
-            <table class="table table-sm table-hover mb-0 tags-table">
-              <thead>
-                <tr>
-                  <th scope="col"></th>
-                  <th scope="col">{% trans "Name" %}</th>
-                  <th scope="col">{% trans "Tag" %}</th>
-                  <th scope="col">{% trans "Application" %}</th>
-                  <th scope="col">UID</th>
-                  <th scope="col">{% trans "Last configured" %}</th>
-                  <th scope="col"></th>
-                </tr>
-              </thead>
-              <tbody>
-                {% for tag in tags %}
-                <tr data-uid="{{ tag.uid }}" data-url="{% url 'rfid.tag' tag.uid %}">
-                  <td class="align-middle"><img src="/static/nabweb/ztamps/{{ tag.picture }}.jpg" width="40" height="40" alt=""/></td>
-                  <td class="align-middle"><input type="text" class="form-control form-control-sm tag-name" maxlength="64" value="{{ tag.name }}" placeholder="{% trans "Name this tag" %}"/></td>
-                  <td class="align-middle">{{ tag.description }}</td>
-                  <td class="align-middle">{% if tag.app %}{% trans tag.app %}{% else %}{% trans "None" %}{% endif %}</td>
-                  <td class="align-middle"><code class="small">{{ tag.uid }}</code></td>
-                  <td class="align-middle">{% if tag.written_at %}{{ tag.written_at|date:"SHORT_DATETIME_FORMAT" }}{% else %}{% trans "Never" %}{% endif %}</td>
-                  <td class="align-middle text-right"><button type="button" class="btn btn-sm btn-outline-danger forget-tag-button">{% trans "Forget" %}</button></td>
-                </tr>
-                {% endfor %}
-              </tbody>
-            </table>
-          </div>
-          {% else %}
-          <p class="mb-0">{% trans "No tag configured from this page yet." %}</p>
-          {% endif %}
-        </div>
+        {% include "nabweb/rfid/_tags.html" %}
       </div>
     </div>
   </div>
@@ -319,7 +283,8 @@
           $(".read-error").addClass("d-none");
           $(".read-timeout").addClass("d-none");
           $(".read-ok").removeClass("d-none");
-          writeBtn.removeClass("disabled");
+          // Written: configure the next tag to write again.
+          writeBtn.addClass("disabled");
           configureBtn.removeClass("disabled");
           configureBtn.find(".first-tag").addClass("d-none");
           configureBtn.find(".another-tag").removeClass("d-none");
@@ -513,7 +478,9 @@
         // My tags: the server records a tag on each read and write; reload
         // the list from the page (handlers are delegated, so they survive).
         function refreshTags() {
-          $(".tags-card").load(window.location.pathname + " .tags-card > *");
+          $.get("{% url 'rfid.tags' %}", function(html) {
+            $(".tags-card").html(html);
+          });
         }
         $(document).on("change", ".tag-name", function() {
           var input = $(this);

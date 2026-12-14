@@ -511,6 +511,14 @@ class TestRfidTagList(TestCase):
         self.write(status="timeout")
         self.assertFalse(Tag.objects.exists())
 
+    def test_tags_fragment(self):
+        Tag.objects.create(uid=self.UID, tech="st25tb", name="Bordeaux")
+        response = Client().get("/rfid/tags")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.templates[0].name, "nabweb/rfid/_tags.html")
+        self.assertContains(response, self.UID)
+        self.assertContains(response, 'value="Bordeaux"')
+
     def test_rename_and_forget(self):
         Tag.objects.create(uid=self.UID, tech="st25tb")
         url = f"/rfid/tags/{self.UID}"

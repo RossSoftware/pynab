@@ -437,6 +437,21 @@ class NabWebRfidWriteView(View):
         return JsonResponse(write_result)
 
 
+class NabWebRfidTagsView(View):
+    """
+    The list of tags alone, to refresh it after a read or a write: unlike
+    the page, it does not ask nabd anything.
+    """
+
+    def get(self, request, *args, **kwargs):
+        rfid_services = NabWebRfidView.get_rfid_services()
+        return render(
+            request,
+            "nabweb/rfid/_tags.html",
+            {"tags": NabWebRfidView.get_tags(rfid_services)},
+        )
+
+
 class NabWebRfidTagView(View):
     """Rename (POST name=) or forget (DELETE) a tag of the list."""
 
