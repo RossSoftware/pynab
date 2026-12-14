@@ -7,14 +7,17 @@ Images are nabweb/static/nabweb/ztamps/<picture>.jpg.
 Picture numbers are written on tags: never change an existing one.
 """
 
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from django.utils.translation import gettext_lazy as _
 
 UNKNOWN_PICTURE = 255
 
+# Names are lazy translations (str once rendered).
+Collection = Tuple[Any, List[Tuple[int, Any]]]
+
 # (collection, [(picture, name), ...]), in the order of the web page.
-COLLECTIONS = [
+COLLECTIONS: List[Collection] = [
     (
         _("NFC tags"),
         [
