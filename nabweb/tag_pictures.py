@@ -7,7 +7,7 @@ Images are nabweb/static/nabweb/ztamps/<picture>.jpg.
 Picture numbers are written on tags: never change an existing one.
 """
 
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 from django.utils.translation import gettext_lazy as _
 
@@ -159,3 +159,12 @@ def all_pictures() -> List[int]:
         for collection, pictures in COLLECTIONS
         for picture, name in pictures
     ] + [UNKNOWN_PICTURE]
+
+
+def picture_info(picture: Optional[int]) -> Optional[Tuple[str, str]]:
+    """(collection, name) of a picture, or None if it is not listed."""
+    for collection, pictures in COLLECTIONS:
+        for number, name in pictures:
+            if number == picture:
+                return (str(collection), str(name))
+    return None

@@ -19,6 +19,22 @@
       </div>
     </div>
   </div>
+  <div class="modal" tabindex="-1" role="dialog" id="forgetTagModal">
+    <div class="modal-dialog modal-dialog-centered" role="document">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">{% trans "Forget this tag" %}</h5>
+        </div>
+        <div class="modal-body">
+          {% trans "Remove this tag from the list? The tag itself keeps its configuration." %}
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-danger confirmed-forget-button" data-dismiss="modal">{% trans "Yes" %}</button>
+          <button type="button" class="btn btn-secondary" data-dismiss="modal">{% trans "No" %}</button>
+        </div>
+      </div>
+    </div>
+  </div>
   <div class="row justify-content-center">
     <div class="col-xl-8 col-lg-10 col-md-10 mb-3">
       <div class="card">
@@ -127,6 +143,49 @@
     </div>
   </div>
   {% if rfid_support.available %}
+  <div class="row justify-content-center">
+    <div class="col-12 mb-3">
+      <div class="card tags-card">
+        <div class="card-header">
+          <h5 class="card-title">{% trans "My tags" %}</h5>
+        </div>
+        <div class="card-body">
+          {% if tags %}
+          <div class="table-responsive">
+            <table class="table table-sm table-hover mb-0 tags-table">
+              <thead>
+                <tr>
+                  <th scope="col"></th>
+                  <th scope="col">{% trans "Name" %}</th>
+                  <th scope="col">{% trans "Tag" %}</th>
+                  <th scope="col">{% trans "Application" %}</th>
+                  <th scope="col">UID</th>
+                  <th scope="col">{% trans "Last configured" %}</th>
+                  <th scope="col"></th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for tag in tags %}
+                <tr data-uid="{{ tag.uid }}" data-url="{% url 'rfid.tag' tag.uid %}">
+                  <td class="align-middle"><img src="/static/nabweb/ztamps/{{ tag.picture }}.jpg" width="40" height="40" alt=""/></td>
+                  <td class="align-middle"><input type="text" class="form-control form-control-sm tag-name" maxlength="64" value="{{ tag.name }}" placeholder="{% trans "Name this tag" %}"/></td>
+                  <td class="align-middle">{{ tag.description }}</td>
+                  <td class="align-middle">{% if tag.app %}{% trans tag.app %}{% else %}{% trans "None" %}{% endif %}</td>
+                  <td class="align-middle"><code class="small">{{ tag.uid }}</code></td>
+                  <td class="align-middle">{% if tag.written_at %}{{ tag.written_at|date:"SHORT_DATETIME_FORMAT" }}{% else %}{% trans "Never" %}{% endif %}</td>
+                  <td class="align-middle text-right"><button type="button" class="btn btn-sm btn-outline-danger forget-tag-button">{% trans "Forget" %}</button></td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+          <p class="mb-0">{% trans "No tag configured from this page yet." %}</p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
     {{ karotz_pictures|json_script:"karotz-pictures" }}
     <script type="text/javascript">
       $(function() {
@@ -356,6 +415,7 @@
               } else if (data.status == "ok") {
                   readOkState();
                   setupForm(data.event);
+                  refreshTags();
               } else {
                   readErrorState("{% trans "Unknown response: " %}" + data.status);
               }
@@ -423,6 +483,7 @@
                   writeErrorState(data.message);
               } else if (data.status == "ok") {
                   writeOkState();
+                  refreshTags();
               } else {
                   writeErrorState("{% trans "Unknown response: " %}" + data.status);
               }
@@ -447,6 +508,55 @@
         });
         $(".confirmed-write-button").on("click", function() {
           write_tag();
+        });
+
+        // My tags: the server records a tag on each read and write; reload
+        // the list from the page (handlers are delegated, so they survive).
+        function refreshTags() {
+          $(".tags-card").load(window.location.pathname + " .tags-card > *");
+        }
+        $(document).on("change", ".tag-name", function() {
+          var input = $(this);
+          var row = input.closest("tr");
+          $.ajax({
+            url: row.data("url"),
+            beforeSend: function (xhr, settings) {
+              xhr.setRequestHeader("X-CSRFToken", "{{ csrf_token }}");
+            },
+            dataType: 'json',
+            type: "POST",
+            data: {name: input.val()},
+            success: function (data) {
+              input.val(data.name);
+              input.removeClass("is-invalid");
+            },
+            error: function () {
+              input.addClass("is-invalid");
+            }
+          });
+        });
+        var forgetRow = null;
+        $(document).on("click", ".forget-tag-button", function() {
+          forgetRow = $(this).closest("tr");
+          $('#forgetTagModal').modal();
+        });
+        $(".confirmed-forget-button").on("click", function() {
+          if (forgetRow === null) {
+            return;
+          }
+          var row = forgetRow;
+          forgetRow = null;
+          $.ajax({
+            url: row.data("url"),
+            beforeSend: function (xhr, settings) {
+              xhr.setRequestHeader("X-CSRFToken", "{{ csrf_token }}");
+            },
+            dataType: 'json',
+            type: "DELETE",
+            success: function () {
+              row.remove();
+            }
+          });
         });
         function getRFIDDataForm(data, uid) {
           var val = $("#rfidApplication").val();

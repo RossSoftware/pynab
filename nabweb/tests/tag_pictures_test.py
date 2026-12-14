@@ -48,3 +48,11 @@ class TestTagPictures(unittest.TestCase):
             tag_pictures.picture_for_karotz(karotz("dress", "red"))
         )
         self.assertIsNone(tag_pictures.picture_for_karotz(None))
+
+    def test_picture_info(self):
+        collection, name = tag_pictures.picture_info(60)
+        self.assertEqual(collection, "Flatanoz (Karotz)")
+        self.assertEqual(name, "Flatanoz bordeaux")
+        self.assertEqual(tag_pictures.picture_info(73)[1], "Bookz 4")
+        self.assertIsNone(tag_pictures.picture_info(255))
+        self.assertIsNone(tag_pictures.picture_info(None))

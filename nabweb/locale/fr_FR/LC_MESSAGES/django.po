@@ -1045,3 +1045,43 @@ msgstr "Flatanoz noir"
 #: templates/nabweb/rfid/index.html
 msgid "Karotz tag"
 msgstr "Tag Karotz"
+
+#: templates/nabweb/rfid/index.html
+msgid "Forget this tag"
+msgstr "Oublier ce tag"
+
+#: templates/nabweb/rfid/index.html
+msgid "Remove this tag from the list? The tag itself keeps its configuration."
+msgstr "Retirer ce tag de la liste ? Le tag lui-même garde sa configuration."
+
+#: templates/nabweb/rfid/index.html
+msgid "My tags"
+msgstr "Mes tags"
+
+#: templates/nabweb/rfid/index.html
+msgid "Name"
+msgstr "Nom"
+
+#: templates/nabweb/rfid/index.html
+msgid "Tag"
+msgstr "Tag"
+
+#: templates/nabweb/rfid/index.html
+msgid "Last configured"
+msgstr "Dernière configuration"
+
+#: templates/nabweb/rfid/index.html
+msgid "Name this tag"
+msgstr "Nommer ce tag"
+
+#: templates/nabweb/rfid/index.html
+msgid "Never"
+msgstr "Jamais"
+
+#: templates/nabweb/rfid/index.html
+msgid "Forget"
+msgstr "Oublier"
+
+#: templates/nabweb/rfid/index.html
+msgid "No tag configured from this page yet."
+msgstr "Aucun tag configuré depuis cette page pour l'instant."

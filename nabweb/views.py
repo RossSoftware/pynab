@@ -13,7 +13,7 @@ from django.conf import settings
 from django.core.cache import cache
 from django.http import JsonResponse
 from django.shortcuts import render
-from django.utils import translation
+from django.utils import timezone, translation
 from django.utils.translation import to_language, to_locale
 from django.views.generic import View
 
@@ -22,6 +22,7 @@ from nabcommon.nabservice import NabService
 from nabd.i18n import Config
 
 from . import tag_pictures
+from .models import Tag
 
 
 class NabdConnection:
@@ -187,7 +188,50 @@ class NabWebRfidView(BaseView):
         context["tag_collections"] = tag_pictures.COLLECTIONS
         context["unknown_picture"] = tag_pictures.UNKNOWN_PICTURE
         context["karotz_pictures"] = tag_pictures.KAROTZ_PICTURES
+        context["tags"] = NabWebRfidView.get_tags(context["rfid_services"])
         return context
+
+    @staticmethod
+    def get_tags(rfid_services):
+        app_names = {
+            service["app"]: service["name"] for service in rfid_services
+        }
+        tags = []
+        for tag in Tag.objects.order_by("name", "uid"):
+            # What the tag is: its Karotz type and color when it has one,
+            # else the picture chosen for it.
+            karotz_info = tag_pictures.picture_info(
+                tag_pictures.picture_for_karotz(tag.karotz)
+            )
+            picture_info = tag_pictures.picture_info(tag.picture)
+            if picture_info:
+                picture = tag.picture
+            elif karotz_info:
+                picture = tag_pictures.picture_for_karotz(tag.karotz)
+            else:
+                picture = tag_pictures.UNKNOWN_PICTURE
+            info = karotz_info or picture_info
+            tags.append(
+                {
+                    "uid": tag.uid,
+                    "name": tag.name,
+                    "picture": picture,
+                    "description": info[1] if info else "",
+                    "app": app_names.get(tag.app),
+                    "written_at": tag.written_at,
+                    "seen_at": tag.seen_at,
+                }
+            )
+        return tags
+
+
+# Tags the NFC page can configure (see rfid_event's "support").
+RECORDED_SUPPORTS = ("formatted", "empty", "foreign-data")
+
+
+def record_tag(uid, tech, **fields):
+    """Create or update the copy of a tag listed on the NFC page."""
+    Tag.objects.update_or_create(uid=uid, defaults={"tech": tech, **fields})
 
 
 async def check_is_idle_state(reader):
@@ -271,6 +315,19 @@ class NabWebRfidReadView(View):
         read_result = asyncio.run(
             self.read_tag(NabWebRfidReadView.READ_TIMEOUT)
         )
+        if read_result["status"] == "ok":
+            event = read_result["event"]
+            if event.get("support") in RECORDED_SUPPORTS:
+                tag_info = event.get("tag_info") or {}
+                record_tag(
+                    event["uid"],
+                    event["tech"],
+                    picture=event.get("picture"),
+                    app=event.get("app"),
+                    data=event.get("data"),
+                    karotz=tag_info.get("karotz"),
+                    seen_at=timezone.now(),
+                )
         return JsonResponse(read_result)
 
 
@@ -354,7 +411,47 @@ class NabWebRfidWriteView(View):
                 tech, uid, picture, app, data, NabWebRfidReadView.READ_TIMEOUT
             )
         )
+        if write_result["status"] == "ok":
+            now = timezone.now()
+            record_tag(
+                uid,
+                tech,
+                picture=int(picture),
+                # "255" is the page's "None" application.
+                app=None if app == "255" else app,
+                data=data,
+                written_at=now,
+                seen_at=now,
+            )
         return JsonResponse(write_result)
+
+
+class NabWebRfidTagView(View):
+    """Rename (POST name=) or forget (DELETE) a tag of the list."""
+
+    def post(self, request, uid, *args, **kwargs):
+        if "name" not in request.POST:
+            return JsonResponse(
+                {"status": "error", "message": "Missing arguments."},
+                status=400,
+            )
+        name = request.POST["name"].strip()[
+            : Tag._meta.get_field("name").max_length
+        ]
+        updated = Tag.objects.filter(uid=uid).update(name=name)
+        if not updated:
+            return JsonResponse(
+                {"status": "error", "message": "Unknown tag."}, status=404
+            )
+        return JsonResponse({"status": "ok", "name": name})
+
+    def delete(self, request, uid, *args, **kwargs):
+        deleted, _ = Tag.objects.filter(uid=uid).delete()
+        if not deleted:
+            return JsonResponse(
+                {"status": "error", "message": "Unknown tag."}, status=404
+            )
+        return JsonResponse({"status": "ok"})
 
 
 class NabWebSytemInfoView(BaseView):

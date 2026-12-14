@@ -2,11 +2,18 @@ import asyncio
 import json
 import threading
 import time
+from unittest import mock
 
 from django.http import JsonResponse
 from django.test import Client, TestCase
 
 from nabcommon import nabservice
+from nabweb.models import Tag
+from nabweb.views import (
+    NabWebRfidReadView,
+    NabWebRfidView,
+    NabWebRfidWriteView,
+)
 
 
 class TestView(TestCase):
@@ -388,3 +395,114 @@ class TestShutdownView(TestNabdClientBase):
         json_response = json.loads(response.content.decode("utf8"))
         self.assertTrue("status" in json_response)
         self.assertEqual(json_response["status"], "ok")
+
+
+class TestRfidTagList(TestCase):
+    """The NFC page's list of tags, filled by the read and write views."""
+
+    UID = "d0:02:1a:35:03:94:1d:bf"
+
+    def read(self, event):
+        result = {"status": "ok", "event": event}
+        with mock.patch.object(
+            NabWebRfidReadView, "read_tag", mock.AsyncMock(return_value=result)
+        ):
+            return Client().post("/rfid/read")
+
+    def write(self, status="ok"):
+        result = {"status": status}
+        with mock.patch.object(
+            NabWebRfidWriteView,
+            "write_tag",
+            mock.AsyncMock(return_value=result),
+        ):
+            return Client().post(
+                "/rfid/write",
+                {
+                    "tech": "st25tb",
+                    "uid": self.UID,
+                    "picture": "60",
+                    "app": "nabweatherd",
+                    "data": "\x02",
+                },
+            )
+
+    def test_nfc_alias(self):
+        for url in ("/rfid/", "/nfc/"):
+            response = Client().get(url)
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(
+                response.templates[0].name, "nabweb/rfid/index.html"
+            )
+            self.assertIn("tags", response.context)
+
+    def test_read_records_tag(self):
+        self.read(
+            {
+                "type": "rfid_event",
+                "tech": "st25tb",
+                "uid": self.UID,
+                "event": "detected",
+                "support": "empty",
+                "tag_info": {
+                    "karotz": {
+                        "app": 0,
+                        "type": "flat",
+                        "pict": 0,
+                        "color": "dark_red",
+                    }
+                },
+            }
+        )
+        tag = Tag.objects.get(uid=self.UID)
+        self.assertEqual(tag.tech, "st25tb")
+        self.assertIsNone(tag.picture)
+        self.assertEqual(tag.karotz["color"], "dark_red")
+        self.assertIsNotNone(tag.seen_at)
+        self.assertIsNone(tag.written_at)
+        # Listed with the picture of its Karotz type and color.
+        tags = NabWebRfidView.get_tags([])
+        self.assertEqual(tags[0]["picture"], 60)
+        self.assertEqual(tags[0]["description"], "Flatanoz bordeaux")
+
+    def test_read_skips_unknown_tags(self):
+        self.read(
+            {
+                "type": "rfid_event",
+                "tech": "st25tb",
+                "uid": self.UID,
+                "event": "detected",
+                "support": "unknown",
+            }
+        )
+        self.assertFalse(Tag.objects.exists())
+
+    def test_write_records_tag(self):
+        self.write()
+        tag = Tag.objects.get(uid=self.UID)
+        self.assertEqual(tag.picture, 60)
+        self.assertEqual(tag.app, "nabweatherd")
+        self.assertEqual(tag.data, "\x02")
+        self.assertIsNotNone(tag.written_at)
+        tags = NabWebRfidView.get_tags(
+            [{"app": "nabweatherd", "name": "Weather"}]
+        )
+        self.assertEqual(tags[0]["app"], "Weather")
+
+    def test_failed_write_records_nothing(self):
+        self.write(status="timeout")
+        self.assertFalse(Tag.objects.exists())
+
+    def test_rename_and_forget(self):
+        Tag.objects.create(uid=self.UID, tech="st25tb")
+        url = f"/rfid/tags/{self.UID}"
+        response = Client().post(url, {"name": "  Bordeaux flat  "})
+        self.assertEqual(
+            response.json(), {"status": "ok", "name": "Bordeaux flat"}
+        )
+        self.assertEqual(Tag.objects.get(uid=self.UID).name, "Bordeaux flat")
+        response = Client().delete(url)
+        self.assertEqual(response.json()["status"], "ok")
+        self.assertFalse(Tag.objects.exists())
+        self.assertEqual(Client().delete(url).status_code, 404)
+        self.assertEqual(Client().post(url, {"name": "x"}).status_code, 404)

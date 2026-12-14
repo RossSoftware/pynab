@@ -24,6 +24,7 @@ from django.views.generic import TemplateView
 from .views import (
     NabWebHardwareTestView,
     NabWebRfidReadView,
+    NabWebRfidTagView,
     NabWebRfidView,
     NabWebRfidWriteView,
     NabWebServicesView,
@@ -41,8 +42,11 @@ urlpatterns: List[Union[URLResolver, URLPattern]] = [
     path("", NabWebView.as_view()),
     path("services/", NabWebServicesView.as_view()),
     path("rfid/", NabWebRfidView.as_view()),
+    # Same page: the NFC menu entry, for links from other tools.
+    path("nfc/", NabWebRfidView.as_view()),
     path("rfid/read", NabWebRfidReadView.as_view(), name="rfid.read"),
     path("rfid/write", NabWebRfidWriteView.as_view(), name="rfid.write"),
+    path("rfid/tags/<str:uid>", NabWebRfidTagView.as_view(), name="rfid.tag"),
     path(
         "system-info/test/<test>",
         NabWebHardwareTestView.as_view(),
