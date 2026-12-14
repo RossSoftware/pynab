@@ -777,6 +777,46 @@ class TestRfidWriteOptions(TestNabdBase):
         finally:
             s1.close()
 
+    def test_rfid_write_goes_before_queued_messages(self):
+        # The user holds the tag on the rabbit: a sound another service
+        # queued meanwhile must not delay the write.
+        s1 = self.service_socket()
+        s2 = self.service_socket()
+        try:
+            s1.readline()  # state packet
+            s2.readline()  # state packet
+            s1.write(
+                b'{"type":"mode","mode":"interactive","events":[],'
+                b'"request_id":"mode"}\r\n'
+            )
+            self.assertEqual(
+                json.loads(s1.readline().decode("utf8"))["request_id"],
+                "mode",
+            )
+            s2.write(
+                b'{"type":"command","sequence":[{"audio":["test.mp3"]}],'
+                b'"request_id":"command"}\r\n'
+            )
+            s2.write(
+                b'{"type":"rfid_write","tech":"st25tb",'
+                b'"uid":"d0:02:18:01:02:03:04:05","clear":true,'
+                b'"request_id":"clear"}\r\n'
+            )
+            time.sleep(0.5)
+            s1.write(
+                b'{"type":"mode","mode":"idle","events":[],'
+                b'"request_id":"idle"}\r\n'
+            )
+            responses = []
+            while len(responses) < 2:
+                packet_j = json.loads(s2.readline().decode("utf8"))
+                if packet_j["type"] == "response":
+                    responses.append(packet_j["request_id"])
+            self.assertEqual(responses, ["clear", "command"])
+        finally:
+            s1.close()
+            s2.close()
+
     def test_write_without_picture_is_refused(self):
         s1 = self.service_socket()
         try:

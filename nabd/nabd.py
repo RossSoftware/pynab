@@ -786,8 +786,11 @@ class Nabd:
             if self.state == State.ASLEEP:
                 await self.do_process_rfid_write_packet(packet, writer)
             else:
+                # Before the messages other services queued meanwhile: the
+                # user is holding the tag on the rabbit, and nabd's write
+                # timeout only starts once the write does.
                 async with self.idle_cv:
-                    self.idle_queue.append((packet, writer))
+                    self.idle_queue.appendleft((packet, writer))
                     self.idle_cv.notify()
 
     async def do_process_rfid_write_packet(

@@ -287,6 +287,9 @@ rfid_cancel = threading.Event()
 RFID_CANCEL_POLL = 0.5
 RFID_TIMEOUT = 30.0
 RFID_MODE_TIMEOUT = 10.0
+# nabd answers an rfid_write within its own timeout (20 s) once it starts
+# it, after what it is playing. Read + write stay under nginx's 60 s.
+RFID_WRITE_WAIT = 25.0
 
 
 class RfidCanceled(Exception):
@@ -368,6 +371,15 @@ async def read_tag_event(reader, writer, timeout):
     return event
 
 
+async def cancel_rfid_write(reader, writer, request_id):
+    cancel = {"type": "cancel", "request_id": request_id}
+    writer.write((json.dumps(cancel) + "\r\n").encode("utf8"))
+    await writer.drain()
+    await wait_for_packet(
+        reader, 5.0, is_response(request_id), cancelable=False
+    )
+
+
 async def rfid_write(reader, writer, packet, timeout):
     """
     Send an rfid_write packet and wait for its response. The Cancel button
@@ -381,14 +393,11 @@ async def rfid_write(reader, writer, packet, timeout):
             reader, timeout, is_response(request_id)
         )
     except RfidCanceled:
-        cancel = {"type": "cancel", "request_id": request_id}
-        writer.write((json.dumps(cancel) + "\r\n").encode("utf8"))
-        await writer.drain()
-        await wait_for_packet(
-            reader, 5.0, is_response(request_id), cancelable=False
-        )
+        await cancel_rfid_write(reader, writer, request_id)
         return {"status": "canceled"}
     if response is None:
+        # Do not let nabd write the tag after the page gave up.
+        await cancel_rfid_write(reader, writer, request_id)
         return {"status": "timeout", "message": "No RFID tag was detected."}
     result = {"status": response["status"]}
     if "message" in response:
@@ -550,7 +559,7 @@ class NabWebRfidResetView(View):
             "clear": True,
             "request_id": "rfid_clear",
         }
-        result = await rfid_write(reader, writer, packet, timeout)
+        result = await rfid_write(reader, writer, packet, RFID_WRITE_WAIT)
         if result["status"] == "timeout":
             # Read, then lifted before nabd could erase it.
             result["status"] = "removed"
