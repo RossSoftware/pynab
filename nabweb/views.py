@@ -380,13 +380,21 @@ async def cancel_rfid_write(reader, writer, request_id):
     )
 
 
-async def rfid_write(reader, writer, packet, timeout):
+async def rfid_write(reader, writer, packet, timeout, leave_interactive=False):
     """
     Send an rfid_write packet and wait for its response. The Cancel button
     cancels it in nabd too: a tag put on the rabbit later is not written.
+    With leave_interactive, the packet is sent before leaving interactive
+    mode: nabd writes the tag first, then plays the messages other services
+    queued meanwhile (sending it after would let one of them start first).
     """
     request_id = packet["request_id"]
     writer.write((json.dumps(packet) + "\r\n").encode("utf8"))
+    if leave_interactive:
+        writer.write(
+            b'{"type":"mode","mode":"idle","events":[],'
+            b'"request_id":"idle"}\r\n'
+        )
     await writer.drain()
     try:
         response = await wait_for_packet(
@@ -545,13 +553,6 @@ class NabWebRfidResetView(View):
             return {"status": "other-tag", "uid": event["uid"]}
         if event["tech"] != "st25tb":
             return {"status": "unsupported"}
-        # Leave interactive mode: nabd writes tags when idle.
-        writer.write(
-            b'{"type":"mode","mode":"idle","events":[],'
-            b'"request_id":"idle"}\r\n'
-        )
-        await writer.drain()
-        await wait_for_packet(reader, RFID_MODE_TIMEOUT, is_response("idle"))
         packet = {
             "type": "rfid_write",
             "tech": event["tech"],
@@ -559,7 +560,10 @@ class NabWebRfidResetView(View):
             "clear": True,
             "request_id": "rfid_clear",
         }
-        result = await rfid_write(reader, writer, packet, RFID_WRITE_WAIT)
+        # nabd writes tags when idle: rfid_write leaves interactive mode.
+        result = await rfid_write(
+            reader, writer, packet, RFID_WRITE_WAIT, leave_interactive=True
+        )
         if result["status"] == "timeout":
             # Read, then lifted before nabd could erase it.
             result["status"] = "removed"

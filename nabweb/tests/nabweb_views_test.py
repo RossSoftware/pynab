@@ -17,6 +17,7 @@ from nabweb.views import (
     RfidCanceled,
     is_response,
     rfid_cancel,
+    rfid_write,
     wait_for_packet,
 )
 
@@ -592,6 +593,28 @@ class TestWaitForPacket(TestCase):
 
         rfid_cancel.clear()
         self.assertIsNone(asyncio.run(run()))
+
+    def test_rfid_write_before_leaving_interactive(self):
+        # The write must reach nabd's queue before nabd, back to idle,
+        # starts a message another service queued.
+        writer = mock.Mock()
+        writer.drain = mock.AsyncMock()
+        packet = {"type": "rfid_write", "request_id": "clear"}
+
+        async def run():
+            reader = self.stream(
+                b'{"type":"response","request_id":"idle","status":"ok"}\r\n',
+                b'{"type":"response","request_id":"clear","status":"ok"}\r\n',
+            )
+            return await rfid_write(
+                reader, writer, packet, 1.0, leave_interactive=True
+            )
+
+        rfid_cancel.clear()
+        self.assertEqual(asyncio.run(run()), {"status": "ok"})
+        sent = [json.loads(c.args[0]) for c in writer.write.call_args_list]
+        self.assertEqual(sent[0]["type"], "rfid_write")
+        self.assertEqual(sent[1], {**sent[1], "type": "mode", "mode": "idle"})
 
     def test_canceled(self):
         async def run():
