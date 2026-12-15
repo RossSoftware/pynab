@@ -471,7 +471,7 @@ class TestRfidTagList(TestCase):
         )
         self.assertEqual(tags[0]["app"], "Weather")
         # Described by its Karotz type and color.
-        self.assertEqual(tags[0]["description"], "Flatanoz bordeaux")
+        self.assertEqual(tags[0]["description"], "Flatnanoz bordeaux")
 
     def test_write_ignores_bad_karotz_value(self):
         self.write(karotz='{"type": "flat"}')

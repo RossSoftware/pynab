@@ -464,96 +464,96 @@ msgid "Unknown"
 msgstr "Inconnu"
 
 #: templates/nabweb/rfid/index.html:81
-msgid "Violet Rabbit"
-msgstr "Lapin violet"
+msgid "Ztamps violet rabbit"
+msgstr "Ztamps lapin violet"
 
 #: templates/nabweb/rfid/index.html:82
-msgid "Blue note"
-msgstr "Note bleue"
+msgid "Ztamps blue note"
+msgstr "Ztamps note bleue"
 
 #: templates/nabweb/rfid/index.html:83
-msgid "Red heart"
-msgstr "Cœur rouge"
+msgid "Ztamps red heart"
+msgstr "Ztamps cœur rouge"
 
 #: templates/nabweb/rfid/index.html:84
-msgid "Orange apple"
-msgstr "Pomme orange"
+msgid "Ztamps orange apple"
+msgstr "Ztamps pomme orange"
 
 #: templates/nabweb/rfid/index.html:85
-msgid "Orange teacup"
-msgstr "Tasse orange"
+msgid "Ztamps orange teacup"
+msgstr "Ztamps tasse orange"
 
 #: templates/nabweb/rfid/index.html:86
-msgid "Violet rocket"
-msgstr "Fusée violette"
+msgid "Ztamps violet rocket"
+msgstr "Ztamps fusée violette"
 
 #: templates/nabweb/rfid/index.html:87
-msgid "Green cabbage"
-msgstr "Chou vert"
+msgid "Ztamps green cabbage"
+msgstr "Ztamps chou vert"
 
 #: templates/nabweb/rfid/index.html:88
-msgid "Blue dog"
-msgstr "Chien bleu"
+msgid "Ztamps blue dog"
+msgstr "Ztamps chien bleu"
 
 #: templates/nabweb/rfid/index.html:89
-msgid "Red flower"
-msgstr "Fleur rouge"
+msgid "Ztamps red flower"
+msgstr "Ztamps fleur rouge"
 
 #: templates/nabweb/rfid/index.html:90
-msgid "Green snail"
-msgstr "Escargot vert"
+msgid "Ztamps green snail"
+msgstr "Ztamps escargot vert"
 
 #: templates/nabweb/rfid/index.html:91
-msgid "Yellow smile"
-msgstr "Sourire jaune"
+msgid "Ztamps yellow smile"
+msgstr "Ztamps sourire jaune"
 
 #: templates/nabweb/rfid/index.html:92
-msgid "Yellow gift"
-msgstr "Cadeau jaune"
+msgid "Ztamps yellow gift"
+msgstr "Ztamps cadeau jaune"
 
 #: templates/nabweb/rfid/index.html:93
-msgid "Green bike"
-msgstr "Vélo vert"
+msgid "Ztamps orange bike"
+msgstr "Ztamps vélo orange"
 
 #: templates/nabweb/rfid/index.html:94
-msgid "Violet key"
-msgstr "Clef violette"
+msgid "Ztamps violet key"
+msgstr "Ztamps clef violette"
 
 #: templates/nabweb/rfid/index.html:95
-msgid "Blue can"
-msgstr "Boîte bleue"
+msgid "Ztamps blue can"
+msgstr "Ztamps boîte bleue"
 
 #: templates/nabweb/rfid/index.html:97
-msgid "Dark moderate green"
-msgstr "Vert moyennement foncé"
+msgid "Ztamps green"
+msgstr "Ztamps vert"
 
 #: templates/nabweb/rfid/index.html:98
-msgid "Grayish blue"
-msgstr "Gris qui tend vers le bleu"
+msgid "Ztamps grey"
+msgstr "Ztamps gris"
 
 #: templates/nabweb/rfid/index.html:99
-msgid "Vivid orange"
-msgstr "Orange vif"
+msgid "Ztamps orange"
+msgstr "Ztamps orange"
 
 #: templates/nabweb/rfid/index.html:100
-msgid "Bright yellow"
-msgstr "Jaune brillant"
+msgid "Ztamps lime"
+msgstr "Ztamps citron vert"
 
 #: templates/nabweb/rfid/index.html:101
-msgid "Dark cyan"
-msgstr "Cyan foncé"
+msgid "Ztamps blue"
+msgstr "Ztamps bleu"
 
 #: templates/nabweb/rfid/index.html:102
-msgid "Vivid pink"
-msgstr "Rose vif"
+msgid "Ztamps pink"
+msgstr "Ztamps rose"
 
 #: templates/nabweb/rfid/index.html:103
-msgid "Pure yellow"
-msgstr "Jaune pur"
+msgid "Ztamps yellow"
+msgstr "Ztamps jaune"
 
 #: templates/nabweb/rfid/index.html:104
-msgid "Darker vivid orange"
-msgstr "Orange vif un peu plus foncé"
+msgid "Ztamps dark orange"
+msgstr "Ztamps orange foncé"
 
 #: templates/nabweb/rfid/index.html:106
 msgid "Nanoztag kiwi"
@@ -943,8 +943,8 @@ msgid "Nano:ztags (Karotz)"
 msgstr "Nano:ztags (Karotz)"
 
 #: tag_pictures.py
-msgid "Flatanoz (Karotz)"
-msgstr "Flatanoz (Karotz)"
+msgid "Flatnanozs (Karotz)"
+msgstr "Flatnanozs (Karotz)"
 
 #: tag_pictures.py
 msgid "Bookz (Karotz)"
@@ -982,9 +982,6 @@ msgstr "Nanoztag violet"
 msgid "Nanoztag orange"
 msgstr "Nanoztag orange"
 
-#: tag_pictures.py
-msgid "Nanoztag Karotz orange"
-msgstr "Nanoztag orange (Karotz)"
 
 #: tag_pictures.py
 msgid "Nanoztag taupe"
@@ -1011,36 +1008,36 @@ msgid "Nanoztag white"
 msgstr "Nanoztag blanc"
 
 #: tag_pictures.py
-msgid "Flatanoz bordeaux"
-msgstr "Flatanoz bordeaux"
+msgid "Flatnanoz bordeaux"
+msgstr "Flatnanoz bordeaux"
 
 #: tag_pictures.py
-msgid "Flatanoz grenadine"
-msgstr "Flatanoz grenadine"
+msgid "Flatnanoz grenadine"
+msgstr "Flatnanoz grenadine"
 
 #: tag_pictures.py
-msgid "Flatanoz azur"
-msgstr "Flatanoz bleu azur"
+msgid "Flatnanoz azur"
+msgstr "Flatnanoz bleu azur"
 
 #: tag_pictures.py
-msgid "Flatanoz green"
-msgstr "Flatanoz vert"
+msgid "Flatnanoz green"
+msgstr "Flatnanoz vert"
 
 #: tag_pictures.py
-msgid "Flatanoz fluo yellow"
-msgstr "Flatanoz jaune fluo"
+msgid "Flatnanoz fluo yellow"
+msgstr "Flatnanoz jaune fluo"
 
 #: tag_pictures.py
-msgid "Flatanoz orange"
-msgstr "Flatanoz orange"
+msgid "Flatnanoz orange"
+msgstr "Flatnanoz orange"
 
 #: tag_pictures.py
-msgid "Flatanoz taupe"
-msgstr "Flatanoz taupe"
+msgid "Flatnanoz taupe"
+msgstr "Flatnanoz taupe"
 
 #: tag_pictures.py
-msgid "Flatanoz black"
-msgstr "Flatanoz noir"
+msgid "Flatnanoz black"
+msgstr "Flatnanoz noir"
 
 #: templates/nabweb/rfid/index.html
 msgid "Karotz tag"

@@ -174,7 +174,7 @@ class TestRfidDevKarotzTag(TestCase):
 
     UID = b"\xD0\x02\x1A\x35\x03\x94\x1D\xBF"
     UID_LE = bytes(reversed(UID))
-    # Blocks 7-15 and 255: Karotz flatanoz, dark red, nothing else.
+    # Blocks 7-15 and 255: Karotz flatnanoz, dark red, nothing else.
     BLOCKS = b"\x0B\x10\x00\x00" + b"\xFF" * 32 + b"\xFF\x7F\xFF\xFF"
 
     def setUp(self):

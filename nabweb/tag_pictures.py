@@ -30,34 +30,34 @@ COLLECTIONS: List[Collection] = [
     (
         _("Ztamps (drawings)"),
         [
-            (1, _("Violet Rabbit")),
-            (2, _("Blue note")),
-            (3, _("Red heart")),
-            (4, _("Orange apple")),
-            (5, _("Orange teacup")),
-            (6, _("Violet rocket")),
-            (7, _("Green cabbage")),
-            (8, _("Blue dog")),
-            (9, _("Red flower")),
-            (10, _("Green snail")),
-            (11, _("Yellow smile")),
-            (12, _("Yellow gift")),
-            (13, _("Green bike")),
-            (14, _("Violet key")),
-            (15, _("Blue can")),
+            (1, _("Ztamps violet rabbit")),
+            (2, _("Ztamps blue note")),
+            (3, _("Ztamps red heart")),
+            (4, _("Ztamps orange apple")),
+            (5, _("Ztamps orange teacup")),
+            (6, _("Ztamps violet rocket")),
+            (7, _("Ztamps green cabbage")),
+            (8, _("Ztamps blue dog")),
+            (9, _("Ztamps red flower")),
+            (10, _("Ztamps green snail")),
+            (11, _("Ztamps yellow smile")),
+            (12, _("Ztamps yellow gift")),
+            (13, _("Ztamps orange bike")),
+            (14, _("Ztamps violet key")),
+            (15, _("Ztamps blue can")),
         ],
     ),
     (
         _("Ztamp:s (colors)"),
         [
-            (16, _("Dark moderate green")),  # #60B240
-            (17, _("Grayish blue")),  # #BABEC1
-            (18, _("Vivid orange")),  # #F8A31C
-            (19, _("Bright yellow")),  # #DDD83C
-            (20, _("Dark cyan")),  # #0087AB
-            (21, _("Vivid pink")),  # #DA0E83
-            (22, _("Pure yellow")),  # #FFF200
-            (23, _("Darker vivid orange")),  # #F36E20
+            (16, _("Ztamps green")),  # #60B240
+            (17, _("Ztamps grey")),  # #BABEC1
+            (18, _("Ztamps orange")),  # #F8A31C
+            (19, _("Ztamps lime")),  # #DDD83C
+            (20, _("Ztamps blue")),  # #0087AB
+            (21, _("Ztamps pink")),  # #DA0E83
+            (22, _("Ztamps yellow")),  # #FFF200
+            (23, _("Ztamps dark orange")),  # #F36E20
         ],
     ),
     (
@@ -69,7 +69,8 @@ COLLECTIONS: List[Collection] = [
             (41, _("Nanoztag silver")),
             (42, _("Nanoztag red")),
             (43, _("Nanoztag pink")),
-            (44, _("Nanoztag blue")),
+            # Upstream pynab named 25 "azur", but its image is this blue.
+            (25, _("Nanoztag blue")),
             (45, _("Nanoztag lime")),
             (46, _("Nanoztag violet")),
             (47, _("Nanoztag orange")),
@@ -78,27 +79,29 @@ COLLECTIONS: List[Collection] = [
     (
         _("Nano:ztags (Karotz)"),
         [
-            (50, _("Nanoztag Karotz orange")),
+            (56, _("Nanoztag white")),
+            (50, _("Nanoztag orange")),
             (51, _("Nanoztag taupe")),
             (52, _("Nanoztag bordeaux")),
             (53, _("Nanoztag green")),
             (54, _("Nanoztag fluo yellow")),
-            (25, _("Nanoztag azur")),
+            (44, _("Nanoztag azur")),
             (55, _("Nanoztag grenadine")),
-            (56, _("Nanoztag white")),
+            (57, _("Nanoztag black")),
         ],
     ),
     (
-        _("Flatanoz (Karotz)"),
+        # Same color order as the Karotz nano:ztags.
+        _("Flatnanozs (Karotz)"),
         [
-            (60, _("Flatanoz bordeaux")),
-            (61, _("Flatanoz grenadine")),
-            (62, _("Flatanoz azur")),
-            (63, _("Flatanoz green")),
-            (64, _("Flatanoz fluo yellow")),
-            (65, _("Flatanoz orange")),
-            (66, _("Flatanoz taupe")),
-            (67, _("Flatanoz black")),
+            (65, _("Flatnanoz orange")),
+            (66, _("Flatnanoz taupe")),
+            (60, _("Flatnanoz bordeaux")),
+            (63, _("Flatnanoz green")),
+            (64, _("Flatnanoz fluo yellow")),
+            (62, _("Flatnanoz azur")),
+            (61, _("Flatnanoz grenadine")),
+            (67, _("Flatnanoz black")),
         ],
     ),
     (
@@ -124,11 +127,11 @@ KAROTZ_PICTURES: Dict[str, int] = {
     "flat/black": 67,
     "nanoztag/yellow": 40,
     "nanoztag/black": 26,
-    "nanoztag/dark_yellow": 24,
+    "nanoztag/dark_yellow": 45,  # Read on a lime nano:ztag
     "nanoztag/grey": 41,
     "nanoztag/red": 42,
     "nanoztag/pink": 43,
-    "nanoztag/blue": 44,
+    "nanoztag/blue": 25,  # Read on a Nabaztag:tag blue nano:ztag
     "nanoztag/purple": 46,
     "nanoztag/orange": 47,
     "nanoztag/dark_red": 52,

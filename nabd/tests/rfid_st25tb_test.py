@@ -16,7 +16,7 @@ def blocks(*user_blocks, system=UNLOCKED):
 
 
 class TestDecodeKarotz(TestCase):
-    def test_flatanoz(self):
+    def test_flatnanoz(self):
         self.assertEqual(
             rfid_st25tb.decode_karotz(0x0000100B),
             {"app": 0, "type": "flat", "pict": 0, "color": "dark_red"},
@@ -90,7 +90,7 @@ class TestDecodeBlocks(TestCase):
         self.assertEqual(content.header_block, 8)
 
     def test_locked_block7_is_not_read_only(self):
-        # Four Karotz flatanoz have their block 7 locked: blocks 8-15 can
+        # Four Karotz flatnanoz have their block 7 locked: blocks 8-15 can
         # still take pynab's data.
         content = rfid_st25tb.decode_blocks(
             blocks(0x00011004, system=BLOCK7_LOCKED)

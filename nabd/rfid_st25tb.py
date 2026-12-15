@@ -1,6 +1,6 @@
 """
 Content of the user blocks of ST25TB (SRIxxx) tags: Violet ztamps and
-nano:ztags, Karotz flatanoz, nano:ztags and bookz.
+nano:ztags, Karotz flatnanoz, nano:ztags and bookz.
 
 Both readers (cr14 on /dev/rfid0, st25r391x on /dev/nfc0) read blocks 7-15
 and the system block 255, 4 bytes each, least significant byte first.

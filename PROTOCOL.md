@@ -287,7 +287,7 @@ Le slot `"support"` peut être:
 
 Si `"formatted"`, le paquet contient des slots supplémentaires `"picture"`, `"app"` et `"data"` décrivant le contenu du tag.
 
-Pour un tag Karotz (flatanoz, nano:ztag, bookz…), ou un tag Violet réécrit au format Karotz, `"tag_info"` contient un slot `"karotz"` décodé du bloc 7: `{"app":app, "type":type, "pict":pict, "color":color}`, avec `"type"` parmi `"flat"`, `"nanoztag"`, `"ztamps"`, `"dress"`, `"bookz"`, `"pict"` la place du tag dans son livre pour les bookz, et `"color"` parmi `"none"`, `"red"`, `"blue"`, `"green"`, `"yellow"`, `"pink"`, `"black"`, `"grey"`, `"orange"`, `"purple"`, `"white"`, `"dark_red"`, `"dark_blue"`, `"dark_green"`, `"dark_yellow"`, `"brown"`. pynab conserve ce bloc 7: il écrit alors ses données à partir du bloc 8, et `"data"` est limité à 28 octets au lieu de 32. C'est aussi le cas des tags dont le bloc 7 est verrouillé.
+Pour un tag Karotz (flatnanoz, nano:ztag, bookz…), ou un tag Violet réécrit au format Karotz, `"tag_info"` contient un slot `"karotz"` décodé du bloc 7: `{"app":app, "type":type, "pict":pict, "color":color}`, avec `"type"` parmi `"flat"`, `"nanoztag"`, `"ztamps"`, `"dress"`, `"bookz"`, `"pict"` la place du tag dans son livre pour les bookz, et `"color"` parmi `"none"`, `"red"`, `"blue"`, `"green"`, `"yellow"`, `"pink"`, `"black"`, `"grey"`, `"orange"`, `"purple"`, `"white"`, `"dark_red"`, `"dark_blue"`, `"dark_green"`, `"dark_yellow"`, `"brown"`. pynab conserve ce bloc 7: il écrit alors ses données à partir du bloc 8, et `"data"` est limité à 28 octets au lieu de 32. C'est aussi le cas des tags dont le bloc 7 est verrouillé.
 
 ## Paquets `response`
 

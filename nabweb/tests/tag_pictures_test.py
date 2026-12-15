@@ -42,6 +42,13 @@ class TestTagPictures(unittest.TestCase):
             tag_pictures.picture_for_karotz(karotz("nanoztag", "black")), 26
         )
         self.assertEqual(
+            tag_pictures.picture_for_karotz(karotz("nanoztag", "blue")), 25
+        )
+        self.assertEqual(
+            tag_pictures.picture_for_karotz(karotz("nanoztag", "dark_yellow")),
+            45,
+        )
+        self.assertEqual(
             tag_pictures.picture_for_karotz(karotz("bookz", "pink", 4)), 73
         )
         self.assertIsNone(
@@ -51,8 +58,8 @@ class TestTagPictures(unittest.TestCase):
 
     def test_picture_info(self):
         collection, name = tag_pictures.picture_info(60)
-        self.assertEqual(collection, "Flatanoz (Karotz)")
-        self.assertEqual(name, "Flatanoz bordeaux")
+        self.assertEqual(collection, "Flatnanozs (Karotz)")
+        self.assertEqual(name, "Flatnanoz bordeaux")
         self.assertEqual(tag_pictures.picture_info(73)[1], "Bookz 4")
         self.assertIsNone(tag_pictures.picture_info(255))
         self.assertIsNone(tag_pictures.picture_info(None))
