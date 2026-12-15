@@ -116,6 +116,14 @@ Sur les images DietPi, Pynab est installé dans `/opt/pynab` et appartient à l'
 
 [NabBlockly](https://github.com/pguyot/nabblockly), une interface de programmation des chorégraphies du lapin par blocs, est installé sur les images des releases depuis la 0.6.3b et fonctionne sur le port [8080](http://nabaztag.local:8080/). L'installation est possible sur le port 80 en modifiant la configuration de Nginx.
 
+## Tags RFID et NFC
+
+La page **NFC** de l'interface web ([nabaztag.local/nfc/](http://nabaztag.local/nfc/), aussi `/rfid/`) configure les tags : « Configurer un tag », posez le tag sur le lapin, choisissez l'application et le visuel, puis écrivez. « Annuler » arrête l'attente du tag.
+
+- **Mes tags** liste les tags écrits depuis cette page : leur nom se modifie dans la liste. « Réinitialiser » efface le tag (posez-le sur le lapin) et le retire de la liste ; seuls les tags Violet et Karotz s'effacent. « Oublier » le retire de la liste sans y toucher, par exemple pour un tag perdu.
+- **Tags Karotz** (flatnanoz, nano:ztags, bookz) : pynab garde le type et la couleur que le Karotz lit dans le bloc 7, et écrit ses données à partir du bloc 8 (28 octets au lieu de 32). Le visuel est proposé d'après ce type et cette couleur. Ces tags restent reconnus par un Karotz. Voir le [protocole nabd](PROTOCOL.md).
+- **Sons** : un tag configuré joue le carillon habituel, un tag sans application joue le son d'annulation. Sur la page NFC, tous les tags jouent le carillon.
+
 ## Architecture
 
 Voir le [protocole nabd](PROTOCOL.md)
