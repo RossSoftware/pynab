@@ -1244,7 +1244,8 @@ class Nabd:
             packet["picture"] = picture
         if tag_info is not None:
             packet["tag_info"] = tag_info
-        if app is not None and app != TAG_APPLICATION_NONE:
+        has_app = app is not None and app != TAG_APPLICATION_NONE
+        if has_app:
             app_str = self._get_rfid_app(app)
             packet["app"] = app_str
             if app_data is not None:
@@ -1253,7 +1254,10 @@ class Nabd:
                 packet["data"] = app_data_str
             event_type = "rfid/" + app_str
         if self.state != State.ASLEEP and not flags & TagFlags.REMOVED:
-            asyncio.ensure_future(self.nabio.rfid_detected_feedback())
+            # Tags without an application are configured in interactive
+            # mode (NFC page): keep the chime there.
+            known = has_app or self.state == State.INTERACTIVE
+            asyncio.ensure_future(self.nabio.rfid_detected_feedback(known))
         self.broadcast_event(event_type, packet)
 
     def _get_rfid_app(self, app):

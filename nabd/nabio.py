@@ -97,10 +97,15 @@ class NabIO(object, metaclass=abc.ABCMeta):
         (r, g, b) = color
         self.leds.pulse(led, r, g, b)
 
-    async def rfid_detected_feedback(self):
+    async def rfid_detected_feedback(self, known=True):
+        """
+        Chime when a tag is detected, or play the short "no" sound (the
+        cancel sound) when the tag is unknown: it has no application.
+        """
         ci = ChoreographyInterpreter(self.leds, self.ears, self.sound)
         await ci.start("nabd/rfid.chor")
-        await self.sound.play_list(["rfid/rfid.wav"], False)
+        sound = "rfid/rfid.wav" if known else "nabd/abort.wav"
+        await self.sound.play_list([sound], False)
         await ci.stop()
         self.set_leds(None, None, None, None, None)
 

@@ -647,6 +647,59 @@ class TestRfid(TestNabdBase):
         TestNabdBase.tearDown(self)
         close_old_async_connections()
 
+    def wait_for_sound(self, sound):
+        played = f"start_playing_preloaded({sound})"
+        for _ in range(50):
+            if played in self.nabio.sound.called_list:
+                return
+            time.sleep(0.1)
+        self.fail(f"{sound} not played: {self.nabio.sound.called_list}")
+
+    def detect_tag_in_idle_mode(self, picture, app, data, flags):
+        s1 = self.service_socket()
+        try:
+            packet = s1.readline()  # state packet
+            packet = (
+                '{"type":"mode","request_id":"mode_id",'
+                '"mode":"idle",'
+                '"events":["rfid/*"]}\r\n'
+            )
+            s1.write(packet.encode("utf8"))
+            packet = s1.readline()  # response packet
+            self.nabd.nabio.rfid.send_detect_event(
+                TagTechnology.ST25TB,
+                b"\xd0\x02\x18\x01\x02\x03\x04\x05",
+                picture,
+                app,
+                data,
+                flags,
+                None,
+            )
+            packet = s1.readline()  # rfid event
+            packet_j = json.loads(packet.decode("utf8"))
+            self.assertEqual(packet_j["type"], "rfid_event")
+            return packet_j
+        finally:
+            s1.close()
+
+    def test_unknown_tag_sound(self):
+        # A tag with no application plays the "no" sound, not the chime.
+        self.detect_tag_in_idle_mode(None, None, None, TagFlags.CLEAR)
+        self.wait_for_sound("nabd/abort.wav")
+        self.assertNotIn(
+            "start_playing_preloaded(rfid/rfid.wav)",
+            self.nabio.sound.called_list,
+        )
+
+    def test_known_tag_sound(self):
+        self.detect_tag_in_idle_mode(
+            42,
+            nabtaichid.NABAZTAG_RFID_APPLICATION_ID,
+            b"",
+            TagFlags.FORMATTED,
+        )
+        self.wait_for_sound("rfid/rfid.wav")
+
     def test_detect_clear_rfid(self):
         s1 = self.service_socket()
         try:
@@ -687,6 +740,8 @@ class TestRfid(TestNabdBase):
             self.assertEqual(packet_j["type"], "rfid_event")
             self.assertEqual(packet_j["event"], "detected")
             self.assertEqual(packet_j["uid"], "d0:02:18:01:02:03:04:05")
+            # Tags are configured in interactive mode: keep the chime.
+            self.wait_for_sound("rfid/rfid.wav")
         finally:
             s1.close()
 
