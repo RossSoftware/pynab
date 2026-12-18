@@ -1,7 +1,7 @@
 import json
 from urllib.parse import urlparse, urlunparse
 
-from django.http import HttpResponse, HttpResponseRedirect, JsonResponse
+from django.http import HttpResponseRedirect, JsonResponse
 from django.shortcuts import render
 from django.urls import reverse
 from django.utils import timezone
@@ -75,12 +75,12 @@ class ConnectView(View):
                 config.redirect_uri = redirect_uri
                 reset_access_token(config)
             except MastodonError as e:
-                return HttpResponse(
-                    "Unknown error",
-                    content=f'{{"status":"error",'
-                    f'"code":"MastodonError",'
-                    f'"message":"{e}"}}',
-                    mimetype="application/json",
+                return JsonResponse(
+                    {
+                        "status": "error",
+                        "code": "MastodonError",
+                        "message": str(e),
+                    },
                     status=500,
                 )
         # Start OAuth process
@@ -139,27 +139,21 @@ class LoginView(View):
                 reset_access_token(config)
                 config.save()
                 NabMastodond.signal_daemon()
-                return HttpResponse(
-                    "Unauthorized",
-                    content=f'{{"status":"error",'
-                    f'"result":"unauthorized",'
-                    f'"message":"{e}"}}',
-                    mimetype="application/json",
+                return JsonResponse(
+                    {
+                        "status": "error",
+                        "result": "unauthorized",
+                        "message": str(e),
+                    },
                     status=401,
                 )
             except MastodonError as e:
-                return HttpResponse(
-                    "Unknown error",
-                    content=f'{{"status":"error","message":"{e}"}}',
-                    mimetype="application/json",
-                    status=500,
+                return JsonResponse(
+                    {"status": "error", "message": str(e)}, status=500
                 )
         else:
-            return HttpResponse(
-                "Not found",
-                content='{"status":"error","result":"not_found"}',
-                mimetype="application/json",
-                status=404,
+            return JsonResponse(
+                {"status": "error", "result": "not_found"}, status=404
             )
 
 

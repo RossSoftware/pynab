@@ -1,9 +1,35 @@
 import datetime
+import itertools
+from unittest import mock
 
 from dateutil.tz import tzutc
 from django.test import Client, TestCase
+from mastodon import (  # type: ignore
+    MastodonNetworkError,
+    MastodonUnauthorizedError,
+)
 
 from nabmastodond.models import Config
+
+
+def mock_mastodon():
+    """
+    Patch Mastodon in the views, so that tests need no network: each
+    create_app call returns new credentials.
+    """
+    patcher = mock.patch("nabmastodond.views.Mastodon")
+    mastodon = patcher.start()
+    counter = itertools.count(1)
+
+    def create_app(*args, **kwargs):
+        n = next(counter)
+        return (f"client_id_{n}", f"client_secret_{n}")
+
+    mastodon.create_app.side_effect = create_app
+    mastodon.return_value.auth_request_url.return_value = (
+        "https://mastodon.social/oauth/authorize"
+    )
+    return patcher, mastodon
 
 
 class TestView(TestCase):
@@ -36,6 +62,8 @@ class TestView(TestCase):
         self.assertEqual(config.last_processed_status_date, None)
 
     def test_post_connect(self):
+        patcher, _ = mock_mastodon()
+        self.addCleanup(patcher.stop)
         c = Client()
         config = Config.load()
         config.client_id = "test_client_id"
@@ -111,6 +139,71 @@ class TestView(TestCase):
         self.assertEqual(
             config.redirect_uri, "http://10.10.10.42/nabmastodond/oauthcb"
         )
+
+    def test_post_connect_error(self):
+        patcher, mastodon = mock_mastodon()
+        self.addCleanup(patcher.stop)
+        mastodon.create_app.side_effect = MastodonNetworkError(
+            'Could not complete request: "unreachable"'
+        )
+        c = Client()
+        response = c.post(
+            "/nabmastodond/connect",
+            {"location": "http://192.168.0.42/", "instance": "mamot.fr"},
+        )
+        self.assertEqual(response.status_code, 500)
+        self.assertEqual(response["Content-Type"], "application/json")
+        response_json = response.json()
+        self.assertEqual(response_json["status"], "error")
+        self.assertEqual(response_json["code"], "MastodonError")
+        self.assertEqual(
+            response_json["message"],
+            'Could not complete request: "unreachable"',
+        )
+
+    def test_get_login_not_connected(self):
+        c = Client()
+        response = c.get("/nabmastodond/login")
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(
+            response.json(), {"status": "error", "result": "not_found"}
+        )
+
+    def test_get_login_errors(self):
+        patcher, mastodon = mock_mastodon()
+        self.addCleanup(patcher.stop)
+        config = Config.load()
+        config.client_id = "test_client_id"
+        config.client_secret = "test_client_secret"
+        config.instance = "mastodon.social"
+        config.access_token = "test_access_token"
+        config.save()
+        verify = mastodon.return_value.account_verify_credentials
+        c = Client()
+
+        verify.side_effect = MastodonNetworkError("unreachable")
+        response = c.get("/nabmastodond/login")
+        self.assertEqual(response.status_code, 500)
+        self.assertEqual(
+            response.json(), {"status": "error", "message": "unreachable"}
+        )
+
+        verify.side_effect = MastodonUnauthorizedError("revoked")
+        with mock.patch(
+            "nabmastodond.views.NabMastodond.signal_daemon"
+        ) as signal_daemon:
+            response = c.get("/nabmastodond/login")
+        signal_daemon.assert_called_once()
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(
+            response.json(),
+            {
+                "status": "error",
+                "result": "unauthorized",
+                "message": "revoked",
+            },
+        )
+        self.assertIsNone(Config.load().access_token)
 
     def test_delete_connect(self):
         c = Client()

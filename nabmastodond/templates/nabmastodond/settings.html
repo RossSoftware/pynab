@@ -235,7 +235,8 @@
               });
             }
           },
-          error: function (data) {
+          error: function (xhr) {
+            var data = xhr.responseJSON || {};
             if (data.status == 'error' && (data.result == 'unauthorized' || data.result == 'not_found')) {
               $.get("{{ request.get_full_path }}", function(data) {
                 $("#nabmastodond-settings").replaceWith(data);
@@ -288,7 +289,8 @@
                 window.document.location = data.request_url;
               }
             },
-            error: function (data) {
+            error: function (xhr) {
+              var data = xhr.responseJSON || {};
               form.find("button[type='submit']").removeClass('disabled');
               form.find("button[type='submit']").html('Connect');
               var message = "{% trans "An unknown error occurred trying to connect with Mastodon" %}";
