@@ -20,10 +20,10 @@ Les [releases](https://github.com/Wulfaz/pynab/releases) de ce fork sont des ima
 - depuis la v1.0.2+wz2.0.0 : Debian 13 (Trixie), Python 3.13, noyau 6.18 ;
 - v1.0.2+wz1.0.0 : Debian 12 (Bookworm), Python 3.11, noyau 6.12.
 
-Chaque release contient une image par carte Raspberry Pi :
-- `pynab-<version>-zero_dietpi.img.xz` : Raspberry Pi Zero W (l'image testée) ;
-- `pynab-<version>-zero2_dietpi.img.xz` : Raspberry Pi Zero 2 W, 32 bits (armv7l) ;
-- `pynab-<version>-zero2_64_dietpi.img.xz` : Raspberry Pi Zero 2 W, 64 bits (aarch64).
+Chaque release contient une image par carte Raspberry Pi (`pynab-<version>-<carte>.img.xz`). Dernière release : [v1.0.2+wz2.1.0](https://github.com/Wulfaz/pynab/releases/tag/v1.0.2%2Bwz2.1.0).
+- [`pynab-v1.0.2+wz2.1.0-zero_dietpi.img.xz`](https://github.com/Wulfaz/pynab/releases/download/v1.0.2%2Bwz2.1.0/pynab-v1.0.2%2Bwz2.1.0-zero_dietpi.img.xz) : Raspberry Pi Zero W (l'image testée) ;
+- [`pynab-v1.0.2+wz2.1.0-zero2_dietpi.img.xz`](https://github.com/Wulfaz/pynab/releases/download/v1.0.2%2Bwz2.1.0/pynab-v1.0.2%2Bwz2.1.0-zero2_dietpi.img.xz) : Raspberry Pi Zero 2 W, 32 bits (armv7l) ;
+- [`pynab-v1.0.2+wz2.1.0-zero2_64_dietpi.img.xz`](https://github.com/Wulfaz/pynab/releases/download/v1.0.2%2Bwz2.1.0/pynab-v1.0.2%2Bwz2.1.0-zero2_64_dietpi.img.xz) : Raspberry Pi Zero 2 W, 64 bits (aarch64).
 
 Les images Zero 2 W sont **expérimentales** : elles sont construites et testées par l'intégration continue (émulation), mais pas encore sur un vrai lapin. Avec ses 512 Mo de mémoire, comme le Zero W, l'image 32 bits est à préférer : en 64 bits, les processus Python occupent plus de mémoire et le lapin utilise davantage le swap. Une carte SD préparée pour un Zero W ne convient pas à un Zero 2 W, et inversement (noyau, pilotes et paquets Python différents) : flashez l'image de votre carte. Merci de signaler vos essais, réussis ou non, dans l'issue [#4](https://github.com/Wulfaz/pynab/issues/4).
 
