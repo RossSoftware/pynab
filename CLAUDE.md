@@ -27,6 +27,8 @@ Pynab drives Nabaztag (v1) and Nabaztag:tag (v2) rabbits fitted with a TagTagTag
 
 Lint (CI runs it on `releng`). Use the pinned black from requirements.txt: newer black versions rewrite unrelated lines (e.g. lowercase hex escapes).
 
+The CI lint (`python-lint.yml`, on `releng` and tags) does not use these pins: `ricardochaves/python-lint@v1.4.0` runs its own black 21.12b0. Code must pass both black versions. When they disagree (long conditions, an annotated assignment with a trailing comment), rewrite the line rather than reformat it. Check with `pip install black==21.12b0 'click<8.1'` in a separate venv.
+
 ```sh
 black -l 79 nab*            # black==24.10.0
 isort -l 79 --profile black nab*

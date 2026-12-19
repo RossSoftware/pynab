@@ -109,9 +109,8 @@ class Nabd:
             "left": Nabd.INIT_EAR_POSITION,
             "right": Nabd.INIT_EAR_POSITION,
         }
-        self.info: Dict[str, Animation] = (
-            {}
-        )  # Info persists across service connections.
+        # Info persists across service connections.
+        self.info: Dict[str, Animation] = {}
         self.state = State.IDLE
         # Dictionary of writers, i.e. connected services
         # For each writer, value is the list of registered events

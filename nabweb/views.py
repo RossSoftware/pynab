@@ -249,14 +249,10 @@ def parse_karotz(value):
         karotz = json.loads(value)
     except (TypeError, ValueError):
         return None
-    if not isinstance(karotz, dict) or not {
-        "app",
-        "type",
-        "pict",
-        "color",
-    }.issubset(karotz):
+    keys = ("app", "type", "pict", "color")
+    if not isinstance(karotz, dict) or not set(keys).issubset(karotz):
         return None
-    return {key: karotz[key] for key in ("app", "type", "pict", "color")}
+    return {key: karotz[key] for key in keys}
 
 
 async def check_is_idle_state(reader):
