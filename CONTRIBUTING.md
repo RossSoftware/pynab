@@ -8,11 +8,11 @@ This fork runs Pynab on Debian 13 (Trixie) with Python 3.13, and still on
 Debian 12 (Bookworm) with Python 3.11. Its development branch is `trixie`;
 `release` is the branch used for published images, and `releng` builds a draft
 prerelease. The `bookworm` branch is frozen at v1.0.2+wz1.0.0.
-Each build makes three images: `zero_dietpi` for the Raspberry Pi Zero W, and
-two experimental ones for the Raspberry Pi Zero 2 W, `zero2_dietpi` (32 bits,
-armv7l) and `zero2_64_dietpi` (64 bits, aarch64). The 32-bit v1.0.2+wz2.1.0
-image has been tested on one rabbit; the 64-bit image has only been tested in
-emulation. Further reports are welcome on
+Each build makes two images: `zero_dietpi` for the Raspberry Pi Zero W, and
+the experimental `zero2_dietpi` for the Raspberry Pi Zero 2 W (32 bits,
+armv7l). The 32-bit v1.0.2+wz2.1.0 image has been tested on one rabbit.
+The former 64-bit Zero 2 W image is no longer built or supported. Further
+reports are welcome on
 [#4](https://github.com/Wulfaz/pynab/issues/4).
 Problems that also happen on the [original project](https://github.com/nabaztag2018/pynab)
 are best reported there too.

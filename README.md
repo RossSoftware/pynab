@@ -21,15 +21,14 @@ Schematics and manufacturing files for both boards are in the [hardware](https:/
 ## Images
 
 The [RossSoftware/pynab releases](https://github.com/RossSoftware/pynab/releases) provide [DietPi](https://dietpi.com/) images with Pynab preinstalled, tested on a Raspberry Pi Zero W in both a Nabaztag and a Nabaztag:tag:
-- Since v1.0.2+wz2.0.0: Debian 13 (Trixie), Python 3.13, kernel 6.18.
-- v1.0.2+wz1.0.0: Debian 12 (Bookworm), Python 3.11, kernel 6.12.
+- Since v1.0.2+rs0.0.1: Debian 13 (Trixie), Python 3.13, kernel 6.18.
+- Historical Wulfaz releases: v1.0.2+wz2.0.0 (Trixie) and v1.0.2+wz1.0.0 (Debian 12/Bookworm).
 
 Each release contains images for different Raspberry Pi boards (`pynab-<version>-<board>.img.xz`). Latest release: [v1.0.2+rs0.0.2](https://github.com/RossSoftware/pynab/releases/tag/v1.0.2%2Brs0.0.2).
 - [`pynab-v1.0.2+rs0.0.2-zero_dietpi.img.xz`](https://github.com/RossSoftware/pynab/releases/download/v1.0.2%2Brs0.0.2/pynab-v1.0.2%2Brs0.0.2-zero_dietpi.img.xz): Raspberry Pi Zero W (tested on hardware).
 - [`pynab-v1.0.2+rs0.0.2-zero2_dietpi.img.xz`](https://github.com/RossSoftware/pynab/releases/download/v1.0.2%2Brs0.0.2/pynab-v1.0.2%2Brs0.0.2-zero2_dietpi.img.xz): Raspberry Pi Zero 2 W, 32-bit (armv7l).
-- [`pynab-v1.0.2+rs0.0.2-zero2_64_dietpi.img.xz`](https://github.com/RossSoftware/pynab/releases/download/v1.0.2%2Brs0.0.2/pynab-v1.0.2%2Brs0.0.2-zero2_64_dietpi.img.xz): Raspberry Pi Zero 2 W, 64-bit (aarch64).
 
-The Zero 2 W images remain **experimental**. The 64-bit image has only been tested in emulation. The 32-bit image is recommended for the Zero 2 W, which has 512 MB of memory like the Zero W: 64-bit Python processes use more memory, resulting in more swap usage. An SD card prepared for a Zero W is not suitable for a Zero 2 W, or vice versa, because the kernels, drivers and Python packages differ. Flash the image for your board. Please report your results, successful or not, in [RossSoftware/pynab issues](https://github.com/RossSoftware/pynab/issues).
+The 64-bit Zero 2 W image from earlier releases is no longer supported or built. An SD card prepared for a Zero W is not suitable for a Zero 2 W, or vice versa, because the kernels, drivers and Python packages differ. Flash the image for your board. Please report your results, successful or not, in [RossSoftware/pynab issues](https://github.com/RossSoftware/pynab/issues).
 
 Before flashing the card, read the release's "Before you start" section for default login credentials, the DietPi setup wizard on first SSH login, and hostnames for multiple rabbits on the same network.
 

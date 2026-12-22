@@ -15,13 +15,13 @@ jobs:
   test_suite:
     name: Run test suite
     runs-on: ubuntu-latest
-    # The Pi Zero 2 W targets are experimental (#4): their failure must not
+    # The Pi Zero 2 W target is experimental (#4): its failure must not
     # block the Pi Zero W image and its release.
     continue-on-error: ${{ matrix.experimental }}
     strategy:
       fail-fast: false
       matrix:
-        target: [zero_dietpi, zero2_dietpi, zero2_64_dietpi]
+        target: [zero_dietpi, zero2_dietpi]
         include:
         - target: zero_dietpi
           cpu: arm1176
@@ -32,11 +32,6 @@ jobs:
           cpu: cortex-a7
           cpu_info: cpuinfo/raspberrypi_zero2_w
           base_image: https://dietpi.com/downloads/images/DietPi_RPi2-ARMv7-Trixie.img.xz
-          experimental: true
-        - target: zero2_64_dietpi
-          cpu: cortex-a53
-          cpu_info: cpuinfo/raspberrypi_zero2_w_arm64
-          base_image: https://dietpi.com/downloads/images/DietPi_RPi234-ARMv8-Trixie.img.xz
           experimental: true
     steps:
       - name: Checkout pynab
@@ -67,19 +62,18 @@ jobs:
             # Tests only run on a single CPU, postgresql aborts otherwise.
             # It might be because armv6l binaries are not thread safe, but
             # Pi Zero 2 do execute 32 bits code concurrently.
-            # And it also fails with aarch64 binaries of postgresql.
             sudo -u pi taskset -c 0 /bin/bash /opt/pynab/install.sh ci-chroot-test
 
   create_image:
     name: Build image
     runs-on: ubuntu-latest
-    # The Pi Zero 2 W targets are experimental (#4): their failure must not
+    # The Pi Zero 2 W target is experimental (#4): its failure must not
     # block the Pi Zero W image and its release.
     continue-on-error: ${{ matrix.experimental }}
     strategy:
       fail-fast: false
       matrix:
-        target: [zero_dietpi, zero2_dietpi, zero2_64_dietpi]
+        target: [zero_dietpi, zero2_dietpi]
         include:
         - target: zero_dietpi
           cpu: arm1176
@@ -90,11 +84,6 @@ jobs:
           cpu: cortex-a7
           cpu_info: cpuinfo/raspberrypi_zero2_w
           base_image: https://dietpi.com/downloads/images/DietPi_RPi2-ARMv7-Trixie.img.xz
-          experimental: true
-        - target: zero2_64_dietpi
-          cpu: cortex-a53
-          cpu_info: cpuinfo/raspberrypi_zero2_w_arm64
-          base_image: https://dietpi.com/downloads/images/DietPi_RPi234-ARMv8-Trixie.img.xz
           experimental: true
     steps:
       - name: Checkout pynab

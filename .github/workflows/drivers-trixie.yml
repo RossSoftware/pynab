@@ -1,7 +1,7 @@
 name: 🔧 Drivers (Trixie)
 # Quick check that the kernel drivers build against the Trixie kernels
-# (linux-headers-rpi-v6 for the Pi Zero W, rpi-v7 and rpi-v8 for the
-# Pi Zero 2 W in 32 and 64 bits), without building a whole image.
+# (linux-headers-rpi-v6 for the Pi Zero W and rpi-v7 for the 32-bit
+# Pi Zero 2 W), without building a whole image.
 on:
   push:
     branches:
@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        flavour: [v6, v7, v8]
+        flavour: [v6, v7]
         include:
         - flavour: v6
           cpu: arm1176
@@ -28,10 +28,6 @@ jobs:
           cpu: cortex-a7
           cpu_info: cpuinfo/raspberrypi_zero2_w
           base_image: https://dietpi.com/downloads/images/DietPi_RPi2-ARMv7-Trixie.img.xz
-        - flavour: v8
-          cpu: cortex-a53
-          cpu_info: cpuinfo/raspberrypi_zero2_w_arm64
-          base_image: https://dietpi.com/downloads/images/DietPi_RPi234-ARMv8-Trixie.img.xz
     steps:
       - name: Build drivers in chroot environment
         uses: pguyot/arm-runner-action@45f370abd7eed1b20397277e5ec0cb0a31adb026  # main 2026-09-26 (Ubuntu 26.04 runner support; no release tag yet)
