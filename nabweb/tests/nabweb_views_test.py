@@ -1,23 +1,27 @@
 import asyncio
 import json
+import os
+import tempfile
 import threading
 import time
 from unittest import mock
 
 from django.http import JsonResponse
-from django.test import Client, TestCase
+from django.test import Client, SimpleTestCase, TestCase
 
 from nabcommon import nabservice
-from nabweb.models import Tag
+from nabweb.models import RabbitConfig, Tag
 from nabweb.views import (
     NabWebRfidReadView,
     NabWebRfidResetView,
     NabWebRfidView,
     NabWebRfidWriteView,
+    NabWebSytemInfoView,
     RfidCanceled,
     is_response,
     rfid_cancel,
     rfid_write,
+    update_hosts_hostname,
     wait_for_packet,
 )
 
@@ -77,6 +81,158 @@ class TestView(TestCase):
         self.assertFalse("nabmastodond" in response.context["services"])
         self.assertTrue("current_locale" in response.context)
         self.assertEqual(response.context["current_locale"], "fr_FR")
+
+
+class TestRabbitIdentity(TestCase):
+    def setUp(self):
+        os_info = {
+            "hostname": "old-rabbit",
+            "variant": "",
+            "version": "",
+            "address": "",
+            "network": "",
+            "uptime": 0,
+            "ssh": "",
+        }
+        patchers = [
+            mock.patch.object(
+                NabWebSytemInfoView, "get_os_info", return_value=os_info
+            ),
+            mock.patch.object(
+                NabWebSytemInfoView, "get_pi_info", return_value={"model": ""}
+            ),
+            mock.patch.object(
+                NabWebSytemInfoView,
+                "query_gestalt",
+                mock.AsyncMock(return_value={"status": "error"}),
+            ),
+        ]
+        for patcher in patchers:
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def test_name_is_saved_displayed_and_can_be_cleared(self):
+        response = self.client.post(
+            "/system-info/", {"action": "name", "name": "  Lapin Étoile  "}
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(RabbitConfig.load().name, "Lapin Étoile")
+        self.assertContains(self.client.get("/system-info/"), "Lapin Étoile")
+        self.client.post("/system-info/", {"action": "name", "name": ""})
+        self.assertEqual(RabbitConfig.load().name, "")
+
+    def test_invalid_name_is_not_saved(self):
+        response = self.client.post(
+            "/system-info/", {"action": "name", "name": "x" * 65}
+        )
+        self.assertTrue(response.context["name_form"].errors)
+        self.assertEqual(RabbitConfig.load().name, "")
+
+    @mock.patch("nabweb.views.update_hosts_hostname")
+    @mock.patch("nabweb.views.subprocess.run")
+    @mock.patch("nabweb.views.socket.gethostname", return_value="old-rabbit")
+    def test_hostname_change(self, gethostname, run, update_hosts):
+        response = self.client.post(
+            "/system-info/", {"action": "hostname", "hostname": "New-Rabbit"}
+        )
+        self.assertFalse(response.context["hostname_form"].errors)
+        run.assert_called_once_with(
+            ["hostnamectl", "set-hostname", "new-rabbit"],
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        update_hosts.assert_called_once_with("old-rabbit", "new-rabbit")
+
+    @mock.patch("nabweb.views.subprocess.run")
+    def test_invalid_hostname_does_not_run_command(self, run):
+        for hostname in (
+            "",
+            "-rabbit",
+            "rabbit-",
+            "a.b",
+            "a;reboot",
+            "x" * 64,
+        ):
+            with self.subTest(hostname=hostname):
+                response = self.client.post(
+                    "/system-info/",
+                    {"action": "hostname", "hostname": hostname},
+                )
+                self.assertTrue(response.context["hostname_form"].errors)
+        run.assert_not_called()
+
+    @mock.patch("nabweb.views.update_hosts_hostname")
+    @mock.patch("nabweb.views.subprocess.run", side_effect=OSError("failed"))
+    @mock.patch("nabweb.views.socket.gethostname", return_value="old-rabbit")
+    def test_hostname_failure_is_reported(
+        self, gethostname, run, update_hosts
+    ):
+        with self.assertLogs(level="ERROR"):
+            response = self.client.post(
+                "/system-info/",
+                {"action": "hostname", "hostname": "new-rabbit"},
+            )
+        self.assertTrue(response.context["hostname_form"].errors)
+        self.assertIsNone(response.context["settings_message"])
+        update_hosts.assert_not_called()
+
+    @mock.patch("nabweb.views.update_hosts_hostname", side_effect=OSError)
+    @mock.patch("nabweb.views.subprocess.run")
+    @mock.patch("nabweb.views.socket.gethostname", return_value="old-rabbit")
+    def test_hosts_failure_is_reported(self, gethostname, run, update_hosts):
+        with self.assertLogs(level="ERROR"):
+            response = self.client.post(
+                "/system-info/",
+                {"action": "hostname", "hostname": "new-rabbit"},
+            )
+        self.assertTrue(response.context["hostname_form"].errors)
+        self.assertIsNone(response.context["settings_message"])
+
+
+class TestHostsHostname(SimpleTestCase):
+    def test_only_local_hostname_is_replaced(self):
+        hosts = (
+            "127.0.0.1 localhost\n"
+            "127.0.1.1 Old-Rabbit alias # Old-Rabbit\n"
+            "192.0.2.1 old-rabbit\n"
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "hosts")
+            with open(path, "w", encoding="utf-8") as hosts_file:
+                hosts_file.write(hosts)
+            update_hosts_hostname("old-rabbit", "new-rabbit", path)
+            with open(path, encoding="utf-8") as hosts_file:
+                self.assertEqual(
+                    hosts_file.read(),
+                    "127.0.0.1 localhost\n"
+                    "127.0.1.1 new-rabbit alias # Old-Rabbit\n"
+                    "192.0.2.1 old-rabbit\n",
+                )
+
+    def test_failed_replace_preserves_hosts(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "hosts")
+            with open(path, "w", encoding="utf-8") as hosts_file:
+                hosts_file.write("127.0.1.1 old-rabbit\n")
+            with mock.patch("nabweb.views.os.replace", side_effect=OSError):
+                with self.assertRaises(OSError):
+                    update_hosts_hostname("old-rabbit", "new-rabbit", path)
+            with open(path, encoding="utf-8") as hosts_file:
+                self.assertEqual(hosts_file.read(), "127.0.1.1 old-rabbit\n")
+            self.assertEqual(os.listdir(directory), ["hosts"])
+
+    def test_localhost_alias_is_preserved(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "hosts")
+            with open(path, "w", encoding="utf-8") as hosts_file:
+                hosts_file.write("127.0.0.1 localhost\n")
+            update_hosts_hostname("localhost", "new-rabbit", path)
+            with open(path, encoding="utf-8") as hosts_file:
+                self.assertEqual(
+                    hosts_file.read(), "127.0.0.1 localhost new-rabbit\n"
+                )
 
 
 class TestNabdClientBase(TestCase):

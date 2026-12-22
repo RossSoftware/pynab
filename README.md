@@ -33,6 +33,12 @@ The Zero 2 W images remain **experimental**. The 32-bit v1.0.2+wz2.1.0 image has
 
 Before flashing the card, read the release's "Before you start" section for default login credentials, the DietPi setup wizard on first SSH login, and hostnames for multiple rabbits on the same network.
 
+On the **System Information** page, you can optionally give each rabbit a
+friendly name and set its Raspberry Pi hostname separately. Use a unique
+hostname for each rabbit on the network; changing it may require reconnecting
+using the new name. The friendly name is stored locally for future integration;
+it does not yet enable communication between rabbits.
+
 A rabbit running Bookworm receives new Pynab versions through the usual update process (the code works on both Debian versions), but its operating system stays on Bookworm. To move to Trixie, flash the new image: an in-place OS upgrade from Bookworm to Trixie is not supported.
 
 Older images (Raspberry Pi OS or DietPi on Bullseye) remain available from the [original repository](https://github.com/nabaztag2018/pynab/releases).

@@ -7,6 +7,43 @@
     <div class="col-xl-8 col-lg-10 col-md-10 mb-3">
       <div class="card">
         <div class="card-header">
+          <h5 class="card-title">{% trans "Rabbit identity" %}</h5>
+        </div>
+        <div class="card-body">
+          {% if settings_message %}
+          <div class="alert alert-success" role="status">{{ settings_message }}</div>
+          {% endif %}
+          <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="name">
+            <div class="form-group">
+              <label for="id_name">{% trans "Friendly name" %}</label>
+              <input class="form-control" id="id_name" name="name" maxlength="64" value="{{ name_form.name.value|default_if_none:'' }}" aria-describedby="name-help">
+              <small id="name-help" class="form-text text-muted">{% trans "Optional; this name is separate from the network hostname." %}</small>
+              {% for error in name_form.name.errors %}<div class="text-danger" role="alert">{{ error }}</div>{% endfor %}
+            </div>
+            <button type="submit" class="btn btn-primary">{% trans "Save" %}</button>
+          </form>
+          <hr>
+          <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="hostname">
+            <div class="form-group">
+              <label for="id_hostname">{% trans "Hostname" %}</label>
+              <input class="form-control" id="id_hostname" name="hostname" maxlength="63" required value="{{ hostname_form.hostname.value|default_if_none:'' }}" aria-describedby="hostname-help">
+              <small id="hostname-help" class="form-text text-muted">{% trans "Use a unique network hostname. Changing it may require reconnecting to the rabbit." %}</small>
+              {% for error in hostname_form.hostname.errors %}<div class="text-danger" role="alert">{{ error }}</div>{% endfor %}
+            </div>
+            <button type="submit" class="btn btn-primary">{% trans "Save" %}</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="row justify-content-center">
+    <div class="col-xl-8 col-lg-10 col-md-10 mb-3">
+      <div class="card">
+        <div class="card-header">
           {% if os.variant == "Raspberry Pi" %}
           <h5 class="card-title"><a class="help-link" href='https://www.raspberrypi.com/software/operating-systems/#raspberry-pi-os' target='_blank' rel='noopener noreferrer'>{% blocktrans with variant=os.variant %}{{ variant }} OS{% endblocktrans %}</a></h5>
           {% elif os.variant == "DietPi" %}

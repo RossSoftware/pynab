@@ -7,15 +7,20 @@ import logging
 import os
 import platform
 import re
+import socket
 import subprocess
+import tempfile
 import threading
 
+from django import forms
 from django.apps import apps
 from django.conf import settings
 from django.core.cache import cache
-from django.http import JsonResponse
+from django.core.validators import RegexValidator
+from django.http import HttpResponseBadRequest, JsonResponse
 from django.shortcuts import render
 from django.utils import timezone, translation
+from django.utils.translation import gettext_lazy as _
 from django.utils.translation import to_language, to_locale
 from django.views.generic import View
 
@@ -24,7 +29,7 @@ from nabcommon.nabservice import NabService
 from nabd.i18n import Config
 
 from . import tag_pictures
-from .models import Tag
+from .models import RabbitConfig, Tag
 
 
 class NabdConnection:
@@ -622,6 +627,66 @@ class NabWebRfidTagView(View):
         return JsonResponse({"status": "ok"})
 
 
+class RabbitNameForm(forms.Form):
+    name = forms.CharField(max_length=64, required=False)
+
+
+class HostnameForm(forms.Form):
+    hostname = forms.CharField(
+        max_length=63,
+        validators=[
+            RegexValidator(
+                r"\A[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?\Z",
+                _(
+                    "Use 1 to 63 letters, digits or hyphens; "
+                    "start and end with a letter or digit."
+                ),
+            )
+        ],
+    )
+
+
+def update_hosts_hostname(old_hostname, new_hostname, path="/etc/hosts"):
+    path = os.path.realpath(path)
+    with open(path, encoding="utf-8") as hosts_file:
+        original = hosts_file.read()
+    lines = []
+    for line in original.splitlines(keepends=True):
+        entry, separator, comment = line.partition("#")
+        fields = entry.split()
+        if fields and fields[0] in ("127.0.0.1", "127.0.1.1", "::1"):
+            address_end = len(entry) - len(entry.lstrip()) + len(fields[0])
+            aliases = re.sub(
+                r"(?<!\S)" + re.escape(old_hostname) + r"(?!\S)",
+                lambda match: (
+                    match.group() + " " + new_hostname
+                    if old_hostname.lower() == "localhost"
+                    else new_hostname
+                ),
+                entry[address_end:],
+                flags=re.IGNORECASE,
+            )
+            entry = entry[:address_end] + aliases
+        lines.append(entry + separator + comment)
+    updated = "".join(lines)
+    if updated != original:
+        original_stat = os.stat(path)
+        fd, temporary_path = tempfile.mkstemp(dir=os.path.dirname(path))
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as hosts_file:
+                os.fchown(
+                    hosts_file.fileno(),
+                    original_stat.st_uid,
+                    original_stat.st_gid,
+                )
+                os.fchmod(hosts_file.fileno(), original_stat.st_mode & 0o7777)
+                hosts_file.write(updated)
+            os.replace(temporary_path, path)
+        finally:
+            if os.path.exists(temporary_path):
+                os.unlink(temporary_path)
+
+
 class NabWebSytemInfoView(BaseView):
     def template_name(self):
         return "nabweb/system-info/index.html"
@@ -685,7 +750,74 @@ class NabWebSytemInfoView(BaseView):
         context["gestalt"] = gestalt
         context["os"] = self.get_os_info()
         context["pi"] = self.get_pi_info()
+        context["name_form"] = RabbitNameForm(
+            initial={"name": RabbitConfig.load().name}
+        )
+        context["hostname_form"] = HostnameForm(
+            initial={"hostname": context["os"]["hostname"]}
+        )
         return context
+
+    def post(self, request, *args, **kwargs):
+        action = request.POST.get("action")
+        if action == "name":
+            form = RabbitNameForm(request.POST)
+            if form.is_valid():
+                config = RabbitConfig.load()
+                config.name = form.cleaned_data["name"]
+                config.save()
+                message = _("Rabbit name saved.")
+            else:
+                message = None
+            context = self.get_context()
+            context["name_form"] = form
+        elif action == "hostname":
+            form = HostnameForm(request.POST)
+            message = None
+            if form.is_valid():
+                hostname = form.cleaned_data["hostname"].lower()
+                old_hostname = socket.gethostname()
+                if hostname != old_hostname:
+                    try:
+                        subprocess.run(
+                            ["hostnamectl", "set-hostname", hostname],
+                            check=True,
+                            capture_output=True,
+                            text=True,
+                            timeout=10,
+                        )
+                    except (OSError, subprocess.SubprocessError):
+                        logging.exception("Could not change hostname")
+                        form.add_error(
+                            "hostname",
+                            _(
+                                "Could not confirm the hostname change. "
+                                "Check the logs and current hostname."
+                            ),
+                        )
+                    else:
+                        try:
+                            update_hosts_hostname(old_hostname, hostname)
+                        except OSError:
+                            logging.exception("Could not update /etc/hosts")
+                            form.add_error(
+                                "hostname",
+                                _(
+                                    "Hostname changed, but /etc/hosts could "
+                                    "not be updated. Check the logs."
+                                ),
+                            )
+                if not form.errors:
+                    message = _(
+                        "Hostname saved. Reconnect using the new hostname "
+                        "if necessary."
+                    )
+            context = self.get_context()
+            context["hostname_form"] = form
+        else:
+            return HttpResponseBadRequest("Unknown action.")
+        context["settings_message"] = message
+        return render(request, self.template_name(), context=context)
 
 
 class NabWebHardwareTestView(View):

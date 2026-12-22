@@ -1,5 +1,11 @@
 from django.db import models
 
+from nabcommon.singleton_model import SingletonModel
+
+
+class RabbitConfig(SingletonModel):
+    name = models.CharField(max_length=64, blank=True, default="")
+
 
 class Tag(models.Model):
     """

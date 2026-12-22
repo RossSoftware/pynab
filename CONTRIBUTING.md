@@ -6,8 +6,8 @@ ensure the contribution process is easy and effective for everyone involved.
 
 This fork runs Pynab on Debian 13 (Trixie) with Python 3.13, and still on
 Debian 12 (Bookworm) with Python 3.11. Its development branch is `trixie`;
-`releng` is the branch release images are built from. The `bookworm` branch is
-frozen at v1.0.2+wz1.0.0.
+`release` is the branch used for published images, and `releng` builds a draft
+prerelease. The `bookworm` branch is frozen at v1.0.2+wz1.0.0.
 Each build makes three images: `zero_dietpi` for the Raspberry Pi Zero W, and
 two experimental ones for the Raspberry Pi Zero 2 W, `zero2_dietpi` (32 bits,
 armv7l) and `zero2_64_dietpi` (64 bits, aarch64). The 32-bit v1.0.2+wz2.1.0
@@ -135,6 +135,44 @@ bash upgrade.sh
 
 The last command is required to run a full upgrade for any changes in localized
 messages, drivers and dependencies.
+
+## Creating a release
+
+These steps assume `origin` is `RossSoftware/pynab` and GitHub Actions is
+enabled for the repository.
+
+1. Commit the changes on `trixie` and push them:
+   ```sh
+   git push origin trixie
+   ```
+   Check that the tests pass before releasing.
+
+2. Fast-forward the fork's `release` branch to `trixie`:
+   ```sh
+   git push origin trixie:release
+   ```
+   This immediately makes the new code available to rabbits tracking
+   `release`. GitHub may suggest a pull request to the parent repository;
+   that is optional and is not part of this release process.
+
+3. Create and push a new version tag on the same commit, replacing `X.Y.Z`
+   with the fork's version:
+   ```sh
+   git tag v1.0.2+rsX.Y.Z trixie
+   git push origin v1.0.2+rsX.Y.Z
+   ```
+   The tag starts the image build and creates a draft release. Keep `release`
+   unchanged until the build finishes: the image setup clones that branch,
+   not the tag. A push to `trixie` also builds images separately.
+
+4. Check the [Build workflow](https://github.com/RossSoftware/pynab/actions/workflows/arm-runner.yml),
+   test the resulting image on a rabbit, add release notes to the
+   [draft release](https://github.com/RossSoftware/pynab/releases), and
+   publish it.
+
+Do not re-push or rerun a published release tag: the build can replace its
+images and overwrite its release notes. Pushing `releng` instead creates or
+updates a separate `latest` draft prerelease.
 
 ## How to test a contributor Pull Request
 

@@ -16,6 +16,33 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
+msgid "Rabbit identity"
+msgstr "Identité du lapin"
+
+msgid "Friendly name"
+msgstr "Nom du lapin"
+
+msgid "Optional; this name is separate from the network hostname."
+msgstr "Facultatif ; ce nom est distinct du nom d'hôte sur le réseau."
+
+msgid "Use a unique network hostname. Changing it may require reconnecting to the rabbit."
+msgstr "Utilisez un nom d'hôte unique sur le réseau. Après modification, il peut être nécessaire de se reconnecter au lapin."
+
+msgid "Use 1 to 63 letters, digits or hyphens; start and end with a letter or digit."
+msgstr "Utilisez de 1 à 63 lettres, chiffres ou traits d'union ; commencez et terminez par une lettre ou un chiffre."
+
+msgid "Rabbit name saved."
+msgstr "Nom du lapin enregistré."
+
+msgid "Could not confirm the hostname change. Check the logs and current hostname."
+msgstr "Impossible de confirmer la modification du nom d'hôte. Vérifiez le nom actuel et consultez les journaux."
+
+msgid "Hostname changed, but /etc/hosts could not be updated. Check the logs."
+msgstr "Le nom d'hôte a changé, mais /etc/hosts n'a pas pu être mis à jour. Consultez les journaux."
+
+msgid "Hostname saved. Reconnect using the new hostname if necessary."
+msgstr "Nom d'hôte enregistré. Reconnectez-vous avec le nouveau nom si nécessaire."
+
 #: settings.py:144
 msgid "French"
 msgstr "Français"
