@@ -10,8 +10,9 @@ Debian 12 (Bookworm) with Python 3.11. Its development branch is `trixie`;
 frozen at v1.0.2+wz1.0.0.
 Each build makes three images: `zero_dietpi` for the Raspberry Pi Zero W, and
 two experimental ones for the Raspberry Pi Zero 2 W, `zero2_dietpi` (32 bits,
-armv7l) and `zero2_64_dietpi` (64 bits, aarch64). The Zero 2 W images are not
-tested on a rabbit yet: reports are welcome on
+armv7l) and `zero2_64_dietpi` (64 bits, aarch64). The 32-bit v1.0.2+wz2.1.0
+image has been tested on one rabbit; the 64-bit image has only been tested in
+emulation. Further reports are welcome on
 [#4](https://github.com/Wulfaz/pynab/issues/4).
 Problems that also happen on the [original project](https://github.com/nabaztag2018/pynab)
 are best reported there too.

@@ -1,4 +1,4 @@
-# Nabaztag en Python pour Raspberry Pi
+# Nabaztag in Python for Raspberry Pi
 
 [![python-lint](https://github.com/Wulfaz/pynab/actions/workflows/python-lint.yml/badge.svg?branch=releng)](https://github.com/Wulfaz/pynab/actions/workflows/python-lint.yml)
 [![build (qemu)](https://github.com/Wulfaz/pynab/actions/workflows/arm-runner.yml/badge.svg?branch=trixie)](https://github.com/Wulfaz/pynab/actions/workflows/arm-runner.yml)
@@ -6,142 +6,145 @@
 [![Code style: black](https://img.shields.io/badge/code%20style-black-000000.svg)](https://github.com/psf/black)
 [![Twitter](https://img.shields.io/twitter/follow/nabaztagtagtag?label=Follow&style=social)](https://twitter.com/nabaztagtagtag)
 
-## Cartes
+## Purpose of this fork
 
-Ce système est conçu pour deux cartes pour **Nabaztag** (v1) et **Nabaztag:Tag** (v2) :
-- Une carte réalisée pour [Maker Faire 2018](https://paris.makerfaire.com/maker/entry/1285/), qui ne fonctionne qu'avec les Nabaztag (sans micro ni RFID).
-- Une nouvelle version de la carte, proposée via les campagnes Ulule de [mai 2019](https://fr.ulule.com/le-retour-du-nabaztag/) et [octobre 2021](https://fr.ulule.com/l-eternel-retour-du-nabaztag/), qui fonctionne avec les Nabaztag et les Nabaztag:Tag (les micros sont sur la carte, ce qui permet aux Nabaztag de bénéficier aussi de la reconnaissance vocale).
+This fork of [Wulfaz/pynab](https://github.com/Wulfaz/pynab) aims to develop management and coordination of multiple Nabaztag rabbits. These capabilities are a development goal, not yet available features.
 
-Les schémas et fichiers de fabrication de ces deux cartes sont dans le repository [hardware](https://github.com/nabaztag2018/hardware), respectivement [`RPI_Nabaztag`](https://github.com/nabaztag2018/hardware/blob/master/RPI_Nabaztag.PDF) (2018) et [`tagtagtag_V2.0`](https://github.com/nabaztag2018/hardware/tree/master/tagtagtag_V2.0) (2019).
+## Boards
+
+This system is designed for two boards for **Nabaztag** (v1) and **Nabaztag:Tag** (v2):
+- A board made for [Maker Faire 2018](https://paris.makerfaire.com/maker/entry/1285/), which works only with Nabaztag (without microphone or RFID).
+- A newer board offered through the [May 2019](https://fr.ulule.com/le-retour-du-nabaztag/) and [October 2021](https://fr.ulule.com/l-eternel-retour-du-nabaztag/) Ulule campaigns, which works with both Nabaztag and Nabaztag:Tag. The microphones are on the board, allowing Nabaztag v1 rabbits to use voice recognition too.
+
+Schematics and manufacturing files for both boards are in the [hardware](https://github.com/nabaztag2018/hardware) repository: [`RPI_Nabaztag`](https://github.com/nabaztag2018/hardware/blob/master/RPI_Nabaztag.PDF) (2018) and [`tagtagtag_V2.0`](https://github.com/nabaztag2018/hardware/tree/master/tagtagtag_V2.0) (2019), respectively.
 
 ## Images
 
-Les [releases](https://github.com/Wulfaz/pynab/releases) de ce fork sont des images [DietPi](https://dietpi.com/) avec Pynab pré-installé, testées sur Raspberry Pi Zero W, dans un Nabaztag et un Nabaztag:tag :
-- depuis la v1.0.2+wz2.0.0 : Debian 13 (Trixie), Python 3.13, noyau 6.18 ;
-- v1.0.2+wz1.0.0 : Debian 12 (Bookworm), Python 3.11, noyau 6.12.
+The [Wulfaz/pynab releases](https://github.com/Wulfaz/pynab/releases) provide [DietPi](https://dietpi.com/) images with Pynab preinstalled, tested on a Raspberry Pi Zero W in both a Nabaztag and a Nabaztag:tag:
+- Since v1.0.2+wz2.0.0: Debian 13 (Trixie), Python 3.13, kernel 6.18.
+- v1.0.2+wz1.0.0: Debian 12 (Bookworm), Python 3.11, kernel 6.12.
 
-Chaque release contient une image par carte Raspberry Pi (`pynab-<version>-<carte>.img.xz`). Dernière release : [v1.0.2+wz2.1.0](https://github.com/Wulfaz/pynab/releases/tag/v1.0.2%2Bwz2.1.0).
-- [`pynab-v1.0.2+wz2.1.0-zero_dietpi.img.xz`](https://github.com/Wulfaz/pynab/releases/download/v1.0.2%2Bwz2.1.0/pynab-v1.0.2%2Bwz2.1.0-zero_dietpi.img.xz) : Raspberry Pi Zero W (l'image testée) ;
-- [`pynab-v1.0.2+wz2.1.0-zero2_dietpi.img.xz`](https://github.com/Wulfaz/pynab/releases/download/v1.0.2%2Bwz2.1.0/pynab-v1.0.2%2Bwz2.1.0-zero2_dietpi.img.xz) : Raspberry Pi Zero 2 W, 32 bits (armv7l) ;
-- [`pynab-v1.0.2+wz2.1.0-zero2_64_dietpi.img.xz`](https://github.com/Wulfaz/pynab/releases/download/v1.0.2%2Bwz2.1.0/pynab-v1.0.2%2Bwz2.1.0-zero2_64_dietpi.img.xz) : Raspberry Pi Zero 2 W, 64 bits (aarch64).
+Each release contains images for different Raspberry Pi boards (`pynab-<version>-<board>.img.xz`). Latest release: [v1.0.2+wz2.1.0](https://github.com/Wulfaz/pynab/releases/tag/v1.0.2%2Bwz2.1.0).
+- [`pynab-v1.0.2+wz2.1.0-zero_dietpi.img.xz`](https://github.com/Wulfaz/pynab/releases/download/v1.0.2%2Bwz2.1.0/pynab-v1.0.2%2Bwz2.1.0-zero_dietpi.img.xz): Raspberry Pi Zero W (tested on hardware).
+- [`pynab-v1.0.2+wz2.1.0-zero2_dietpi.img.xz`](https://github.com/Wulfaz/pynab/releases/download/v1.0.2%2Bwz2.1.0/pynab-v1.0.2%2Bwz2.1.0-zero2_dietpi.img.xz): Raspberry Pi Zero 2 W, 32-bit (armv7l), tested on a real rabbit.
+- [`pynab-v1.0.2+wz2.1.0-zero2_64_dietpi.img.xz`](https://github.com/Wulfaz/pynab/releases/download/v1.0.2%2Bwz2.1.0/pynab-v1.0.2%2Bwz2.1.0-zero2_64_dietpi.img.xz): Raspberry Pi Zero 2 W, 64-bit (aarch64).
 
-Les images Zero 2 W sont **expérimentales** : elles sont construites et testées par l'intégration continue (émulation), mais pas encore sur un vrai lapin. Avec ses 512 Mo de mémoire, comme le Zero W, l'image 32 bits est à préférer : en 64 bits, les processus Python occupent plus de mémoire et le lapin utilise davantage le swap. Une carte SD préparée pour un Zero W ne convient pas à un Zero 2 W, et inversement (noyau, pilotes et paquets Python différents) : flashez l'image de votre carte. Merci de signaler vos essais, réussis ou non, dans l'issue [#4](https://github.com/Wulfaz/pynab/issues/4).
+The Zero 2 W images remain **experimental**. The 32-bit v1.0.2+wz2.1.0 image has been tested and works on one rabbit with a Raspberry Pi Zero 2 W; this does not guarantee it works in every configuration. The 64-bit image has only been tested in emulation. The 32-bit image is recommended for the Zero 2 W, which has 512 MB of memory like the Zero W: 64-bit Python processes use more memory, resulting in more swap usage. An SD card prepared for a Zero W is not suitable for a Zero 2 W, or vice versa, because the kernels, drivers and Python packages differ. Flash the image for your board. Please report your results, successful or not, in [Wulfaz/pynab#4](https://github.com/Wulfaz/pynab/issues/4).
 
-Avant de flasher la carte, lisez la section « Before you start » de la release : identifiants par défaut, assistant DietPi à la première connexion SSH, nom d'hôte quand il y a plusieurs lapins sur le même réseau.
+Before flashing the card, read the release's "Before you start" section for default login credentials, the DietPi setup wizard on first SSH login, and hostnames for multiple rabbits on the same network.
 
-Un lapin en Bookworm reçoit les nouvelles versions de Pynab par la mise à jour habituelle (le code fonctionne sur les deux versions de Debian), mais son système reste en Bookworm. Pour passer en Trixie, il faut flasher la nouvelle image : la mise à niveau du système en place (Bookworm → Trixie) n'est pas prise en charge.
+A rabbit running Bookworm receives new Pynab versions through the usual update process (the code works on both Debian versions), but its operating system stays on Bookworm. To move to Trixie, flash the new image: an in-place OS upgrade from Bookworm to Trixie is not supported.
 
-Les anciennes images (Raspberry Pi OS ou DietPi en Bullseye) restent disponibles sur le dépôt [d'origine](https://github.com/nabaztag2018/pynab/releases).
+Older images (Raspberry Pi OS or DietPi on Bullseye) remain available from the [original repository](https://github.com/nabaztag2018/pynab/releases).
 
-Les releases actuelles (>0.7.x) ne fonctionnent pas sur les cartes 2018 (cf [#44](https://github.com/nabaztag2018/pynab/issues/44)).
+Current releases (>0.7.x) do not work with the 2018 boards (see [nabaztag2018/pynab#44](https://github.com/nabaztag2018/pynab/issues/44)).
 
-## Installation sur Raspberry Pi OS ou DietPi (pour développeurs!)
+## Installation on Raspberry Pi OS or DietPi (for developers!)
 
-### 0. S'assurer que le système est bien à jour
+### 0. Make sure the system is up to date
 
-Le script d'installation requiert une version basée sur Debian 13 (Trixie), avec Python 3.13, ou sur Debian 12 (Bookworm), avec Python 3.11. Ce sont les deux versions testées par l'intégration continue de ce fork (les images sont construites en Trixie).
+The installation script requires a system based on Debian 13 (Trixie) with Python 3.13, or Debian 12 (Bookworm) with Python 3.11. These are the two versions tested by this fork's continuous integration; images are built on Trixie.
 
-Debian 11 (Bullseye), avec Python 3.9, et Debian 10 (Buster), avec Python 3.7 ([Raspberry Pi OS Legacy](https://www.raspberrypi.com/software/operating-systems/#raspberry-pi-os-legacy)), sont encore acceptés par le script, sans garantie.
+The script still accepts Debian 11 (Bullseye) with Python 3.9 and Debian 10 (Buster) with Python 3.7 ([Raspberry Pi OS Legacy](https://www.raspberrypi.com/software/operating-systems/#raspberry-pi-os-legacy)), but without guarantees.
 
-Il est nécessaire que les 'kernel headers' installés via `apt-get` correspondent à la version installée du noyau.
+The kernel headers installed via `apt-get` must match the installed kernel version.
 
 ```sh
 sudo apt-get update
 sudo apt-get upgrade
 ```
 
-### 1. Configurer les pilotes pour le son, les oreilles et le lecteur RFID et redémarrer.
+### 1. Configure the sound, ear and RFID reader drivers, then reboot
 
-- Son : le pilote dépend de votre carte TagTagTag:
-   - Carte Maker Faire 2018 : [pilote HiFiBerry](https://web.archive.org/web/20170914003528/support.hifiberry.com/hc/en-us/articles/205377651-Configuring-Linux-4-x-or-higher)
-   - Carte Ulule 2019 : [pilote WM8960 - branche kernel-6.18](https://github.com/Wulfaz/wm8960/tree/kernel-6.18)
+- Sound: the driver depends on your TagTagTag board:
+   - Maker Faire 2018 board: [HiFiBerry driver](https://web.archive.org/web/20170914003528/support.hifiberry.com/hc/en-us/articles/205377651-Configuring-Linux-4-x-or-higher)
+   - Ulule 2019 board: [WM8960 driver - kernel-6.18 branch](https://github.com/Wulfaz/wm8960/tree/kernel-6.18)
 
- - Oreilles : [pilote tagtagtag-ears - branche kernel-6.18](https://github.com/Wulfaz/tagtagtag-ears/tree/kernel-6.18)
+ - Ears: [tagtagtag-ears driver - kernel-6.18 branch](https://github.com/Wulfaz/tagtagtag-ears/tree/kernel-6.18)
 
- - Lecteur RFID :
-   - [pilote CR14 - branche kernel-6.18](https://github.com/Wulfaz/cr14/tree/kernel-6.18) (Nabaztag:tag uniquement, non requis sur les Nabaztag, mais installé par les mises à jour). Il corrige la lecture des tags avec les noyaux 6.x.
-   - [pilote st25r391x - branche kernel-6.18](https://github.com/Wulfaz/st25r391x/tree/kernel-6.18) (carte NFC 2022 pour Nabaztag & Nabaztag:tag)
+ - RFID reader:
+   - [CR14 driver - kernel-6.18 branch](https://github.com/Wulfaz/cr14/tree/kernel-6.18) (Nabaztag:tag only; not required on Nabaztag v1, but installed by updates). It fixes tag reading with 6.x kernels.
+   - [st25r391x driver - kernel-6.18 branch](https://github.com/Wulfaz/st25r391x/tree/kernel-6.18) (2022 NFC board for Nabaztag and Nabaztag:tag).
 
-Ces branches `kernel-6.18` sont des forks des pilotes d'origine de [pguyot](https://github.com/pguyot) et se compilent avec les noyaux de Trixie (6.18) et de Bookworm (6.12). Le script d'installation les clone et les compile lui-même.
+These `kernel-6.18` branches are forks of the original drivers by [pguyot](https://github.com/pguyot) and build with the Trixie (6.18) and Bookworm (6.12) kernels. The installation script clones and builds them.
 
-Les 'kernel headers' sont nécessaires pour la compilation des pilotes. Sur Trixie et Bookworm, le paquet correspond au noyau installé (`linux-image-rpi-v6` → `linux-headers-rpi-v6`) :
+Kernel headers are required to build the drivers. On Trixie and Bookworm, the package must match the installed kernel (`linux-image-rpi-v6` → `linux-headers-rpi-v6`):
 ```sh
 sudo apt-get install gcc make device-tree-compiler linux-headers-rpi-v6
 ```
-Sur les versions plus anciennes, le paquet s'appelle `raspberrypi-kernel-headers`.
+On older versions, the package is called `raspberrypi-kernel-headers`.
 
-### 2. Installer PostgreSQL et les paquets requis
+### 2. Install PostgreSQL and the required packages
 
 ```sh
 sudo apt-get install postgresql libpq-dev git python3 python3-venv python3-dev gettext nginx openssl libssl-dev libffi-dev libmpg123-dev libasound2-dev libatlas-base-dev libgfortran5 libopenblas-dev liblapack-dev zram-tools
 ```
-Sur Trixie, `libatlas-base-dev` n'existe plus : retirez-le de la liste (le script d'installation s'en passe).
+On Trixie, `libatlas-base-dev` is no longer available: remove it from the list (the installation script does not need it).
 
-Sur DietPi les paquets suivants sont aussi nécessaires:
+On DietPi, the following packages are also required:
 ```sh
 sudo apt-get install alsa-utils xz-utils avahi-daemon
 ```
 
-### 3. Récupérer le code
+### 3. Get the code
 
 ```sh
-git clone -b trixie https://github.com/Wulfaz/pynab.git
+git clone -b trixie https://github.com/RossSoftware/pynab.git
 cd pynab
 ```
 
-### 4. Lancer le script d'installation
-Ce script fait le reste, notamment l'installation et le démarrage des services via `systemd`.
+### 4. Run the installation script
+The script does the rest, including installing and starting services via `systemd`.
 
 ```sh
 bash install.sh
 ```
 
-ou, pour les cartes de la Maker Faire 2018 :
+Or, for Maker Faire 2018 boards:
 
 ```sh
 bash install.sh --makerfaire2018
 ```
 
-## Mise à jour
+## Updating
 
-A priori, cela fonctionne via l'interface web.
-Si nécessaire, il est possible de le faire en ligne de commande avec :
+Updates should work through the web interface. If necessary, you can update from the command line:
 ```sh
 cd pynab
 bash upgrade.sh
 ```
-Sur les images DietPi, Pynab est installé dans `/opt/pynab` et appartient à l'utilisateur `dietpi` : lancez la mise à jour avec cet utilisateur (`cd /opt/pynab && sudo -u dietpi bash upgrade.sh`), pas en `root`.
+On DietPi images, Pynab is installed in `/opt/pynab` and owned by the `dietpi` user. Run the update as that user (`cd /opt/pynab && sudo -u dietpi bash upgrade.sh`), not as `root`.
 
 ## NabBlockly
 
-[NabBlockly](https://github.com/pguyot/nabblockly), une interface de programmation des chorégraphies du lapin par blocs, est installé sur les images des releases depuis la 0.6.3b et fonctionne sur le port [8080](http://nabaztag.local:8080/). L'installation est possible sur le port 80 en modifiant la configuration de Nginx.
+[NabBlockly](https://github.com/pguyot/nabblockly), a block-based interface for programming rabbit choreographies, has been installed on release images since 0.6.3b and runs on port [8080](http://nabaztag.local:8080/). It can be installed on port 80 by changing the Nginx configuration.
 
-## Tags RFID et NFC
+## RFID and NFC tags
 
-La page **NFC** de l'interface web ([nabaztag.local/nfc/](http://nabaztag.local/nfc/), aussi `/rfid/`) configure les tags : « Configurer un tag », posez le tag sur le lapin, choisissez l'application et le visuel, puis écrivez. « Annuler » arrête l'attente du tag.
+The web interface's **NFC** page ([nabaztag.local/nfc/](http://nabaztag.local/nfc/), also `/rfid/`) configures tags: select "Configure tag", place the tag on the rabbit, choose the application and picture, then write the tag. "Cancel" stops waiting for a tag.
 
-- **Mes tags** liste les tags écrits depuis cette page : leur nom se modifie dans la liste. « Réinitialiser » efface le tag (posez-le sur le lapin) et le retire de la liste ; seuls les tags Violet et Karotz s'effacent. « Oublier » le retire de la liste sans y toucher, par exemple pour un tag perdu.
-- **Tags Karotz** (flatnanoz, nano:ztags, bookz) : pynab garde le type et la couleur que le Karotz lit dans le bloc 7, et écrit ses données à partir du bloc 8 (28 octets au lieu de 32). Le visuel est proposé d'après ce type et cette couleur. Ces tags restent reconnus par un Karotz. Voir le [protocole nabd](PROTOCOL.md).
-- **Sons** : un tag configuré joue le carillon habituel, un tag sans application joue le son d'annulation. Sur la page NFC, tous les tags jouent le carillon.
+- **My tags** lists tags written from this page; their names can be edited in the list. "Reset" erases the tag (place it on the rabbit) and removes it from the list; only Violet and Karotz tags can be reset. "Forget" removes it from the list without changing the tag, for example if it has been lost.
+- **Karotz tags** (flatnanoz, nano:ztags, bookz): Pynab preserves the type and color that Karotz reads from block 7 and writes its own data starting at block 8 (28 bytes instead of 32). A picture is suggested based on the type and color. These tags remain recognizable by a Karotz. See the [nabd protocol](PROTOCOL.md).
+- **Sounds**: a configured tag plays the usual chime; a tag without an application plays the cancel sound. On the NFC page, all tags play the chime.
 
 ## Architecture
 
-Voir le [protocole nabd](PROTOCOL.md)
+See the [nabd protocol](PROTOCOL.md).
 
-- `nabd` : démon qui gère le lapin (e/s, chorégraphies)
-- `nab8balld` : démon pour le service gourou
-- `nabairqualityd` : démon pour le service de qualité de l'air
-- `nabbookd` : démon pour le service livres interactifs
-- `nabclockd` : démon pour le service horloge
-- `nabsurprised` : démon pour le service surprises
-- `nabtaichid` : démon pour le service taichi
-- `nabmastodond` : démon pour le service mastodon
-- `nabweatherd` : démon pour le service météo
-- `nabiftttd` : démon pour le service IFTTT
-- `nabradio` : démon pour le service radio
-- `nabwebhook` : démon pour le service webhook
-- `nabweb` : interface web pour la configuration
+- `nabd`: daemon that manages the rabbit (I/O, choreographies)
+- `nab8balld`: magic 8-ball service daemon
+- `nabairqualityd`: air quality service daemon
+- `nabbookd`: interactive books service daemon
+- `nabclockd`: clock service daemon
+- `nabsurprised`: surprises service daemon
+- `nabtaichid`: tai chi service daemon
+- `nabmastodond`: Mastodon service daemon
+- `nabweatherd`: weather service daemon
+- `nabiftttd`: IFTTT service daemon
+- `nabradio`: radio service daemon
+- `nabwebhook`: webhook service daemon
+- `nabweb`: web configuration interface
 
 ## Contribution
 
-Vos contributions sont toujours les bienvenues ! Veuillez d'abord consulter les [directives de contribution](CONTRIBUTING.md).
+Contributions are always welcome! Please first read the [contribution guidelines](CONTRIBUTING.md).
