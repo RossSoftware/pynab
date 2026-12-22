@@ -1,14 +1,14 @@
 # Nabaztag in Python for Raspberry Pi
 
-[![python-lint](https://github.com/Wulfaz/pynab/actions/workflows/python-lint.yml/badge.svg?branch=releng)](https://github.com/Wulfaz/pynab/actions/workflows/python-lint.yml)
-[![build (qemu)](https://github.com/Wulfaz/pynab/actions/workflows/arm-runner.yml/badge.svg?branch=trixie)](https://github.com/Wulfaz/pynab/actions/workflows/arm-runner.yml)
-[![tests](https://github.com/Wulfaz/pynab/actions/workflows/tests-py311.yml/badge.svg?branch=trixie)](https://github.com/Wulfaz/pynab/actions/workflows/tests-py311.yml)
+[![python-lint](https://github.com/RossSoftware/pynab/actions/workflows/python-lint.yml/badge.svg?branch=releng)](https://github.com/RossSoftware/pynab/actions/workflows/python-lint.yml)
+[![build (qemu)](https://github.com/RossSoftware/pynab/actions/workflows/arm-runner.yml/badge.svg?branch=trixie)](https://github.com/RossSoftware/pynab/actions/workflows/arm-runner.yml)
+[![tests](https://github.com/RossSoftware/pynab/actions/workflows/tests-py311.yml/badge.svg?branch=trixie)](https://github.com/RossSoftware/pynab/actions/workflows/tests-py311.yml)
 [![Code style: black](https://img.shields.io/badge/code%20style-black-000000.svg)](https://github.com/psf/black)
 [![Twitter](https://img.shields.io/twitter/follow/nabaztagtagtag?label=Follow&style=social)](https://twitter.com/nabaztagtagtag)
 
 ## Purpose of this fork
 
-This fork of [Wulfaz/pynab](https://github.com/Wulfaz/pynab) aims to develop management and coordination of multiple Nabaztag rabbits. These capabilities are a development goal, not yet available features.
+This fork plans to add **multi-rabbit cohabitation** features so multiple Nabaztag rabbits can live together peacefully, coordinating their activities so that they do not speak over one another. These capabilities are development goals and are not yet available.
 
 ## Boards
 
@@ -20,16 +20,16 @@ Schematics and manufacturing files for both boards are in the [hardware](https:/
 
 ## Images
 
-The [Wulfaz/pynab releases](https://github.com/Wulfaz/pynab/releases) provide [DietPi](https://dietpi.com/) images with Pynab preinstalled, tested on a Raspberry Pi Zero W in both a Nabaztag and a Nabaztag:tag:
+The [RossSoftware/pynab releases](https://github.com/RossSoftware/pynab/releases) provide [DietPi](https://dietpi.com/) images with Pynab preinstalled, tested on a Raspberry Pi Zero W in both a Nabaztag and a Nabaztag:tag:
 - Since v1.0.2+wz2.0.0: Debian 13 (Trixie), Python 3.13, kernel 6.18.
 - v1.0.2+wz1.0.0: Debian 12 (Bookworm), Python 3.11, kernel 6.12.
 
-Each release contains images for different Raspberry Pi boards (`pynab-<version>-<board>.img.xz`). Latest release: [v1.0.2+wz2.1.0](https://github.com/Wulfaz/pynab/releases/tag/v1.0.2%2Bwz2.1.0).
-- [`pynab-v1.0.2+wz2.1.0-zero_dietpi.img.xz`](https://github.com/Wulfaz/pynab/releases/download/v1.0.2%2Bwz2.1.0/pynab-v1.0.2%2Bwz2.1.0-zero_dietpi.img.xz): Raspberry Pi Zero W (tested on hardware).
-- [`pynab-v1.0.2+wz2.1.0-zero2_dietpi.img.xz`](https://github.com/Wulfaz/pynab/releases/download/v1.0.2%2Bwz2.1.0/pynab-v1.0.2%2Bwz2.1.0-zero2_dietpi.img.xz): Raspberry Pi Zero 2 W, 32-bit (armv7l), tested on a real rabbit.
-- [`pynab-v1.0.2+wz2.1.0-zero2_64_dietpi.img.xz`](https://github.com/Wulfaz/pynab/releases/download/v1.0.2%2Bwz2.1.0/pynab-v1.0.2%2Bwz2.1.0-zero2_64_dietpi.img.xz): Raspberry Pi Zero 2 W, 64-bit (aarch64).
+Each release contains images for different Raspberry Pi boards (`pynab-<version>-<board>.img.xz`). Latest release: [v1.0.2+rs0.0.2](https://github.com/RossSoftware/pynab/releases/tag/v1.0.2%2Brs0.0.2).
+- [`pynab-v1.0.2+rs0.0.2-zero_dietpi.img.xz`](https://github.com/RossSoftware/pynab/releases/download/v1.0.2%2Brs0.0.2/pynab-v1.0.2%2Brs0.0.2-zero_dietpi.img.xz): Raspberry Pi Zero W (tested on hardware).
+- [`pynab-v1.0.2+rs0.0.2-zero2_dietpi.img.xz`](https://github.com/RossSoftware/pynab/releases/download/v1.0.2%2Brs0.0.2/pynab-v1.0.2%2Brs0.0.2-zero2_dietpi.img.xz): Raspberry Pi Zero 2 W, 32-bit (armv7l).
+- [`pynab-v1.0.2+rs0.0.2-zero2_64_dietpi.img.xz`](https://github.com/RossSoftware/pynab/releases/download/v1.0.2%2Brs0.0.2/pynab-v1.0.2%2Brs0.0.2-zero2_64_dietpi.img.xz): Raspberry Pi Zero 2 W, 64-bit (aarch64).
 
-The Zero 2 W images remain **experimental**. The 32-bit v1.0.2+wz2.1.0 image has been tested and works on one rabbit with a Raspberry Pi Zero 2 W; this does not guarantee it works in every configuration. The 64-bit image has only been tested in emulation. The 32-bit image is recommended for the Zero 2 W, which has 512 MB of memory like the Zero W: 64-bit Python processes use more memory, resulting in more swap usage. An SD card prepared for a Zero W is not suitable for a Zero 2 W, or vice versa, because the kernels, drivers and Python packages differ. Flash the image for your board. Please report your results, successful or not, in [Wulfaz/pynab#4](https://github.com/Wulfaz/pynab/issues/4).
+The Zero 2 W images remain **experimental**. The 64-bit image has only been tested in emulation. The 32-bit image is recommended for the Zero 2 W, which has 512 MB of memory like the Zero W: 64-bit Python processes use more memory, resulting in more swap usage. An SD card prepared for a Zero W is not suitable for a Zero 2 W, or vice versa, because the kernels, drivers and Python packages differ. Flash the image for your board. Please report your results, successful or not, in [RossSoftware/pynab issues](https://github.com/RossSoftware/pynab/issues).
 
 Before flashing the card, read the release's "Before you start" section for default login credentials, the DietPi setup wizard on first SSH login, and hostnames for multiple rabbits on the same network.
 
