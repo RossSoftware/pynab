@@ -121,6 +121,8 @@ else:
         request_id: str
         expiration: datetime.datetime
         cancelable: bool
+        warren_bypass: bool
+        warren_event: int
 
     class _MessagePacketBase(TypedDict):
         type: Literal["message"]
@@ -131,6 +133,8 @@ else:
         signature: CommandSequenceItem
         expiration: datetime.datetime
         cancelable: bool
+        warren_bypass: bool
+        warren_event: int
 
     class CancelPacket(TypedDict):
         type: Literal["cancel"]

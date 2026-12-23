@@ -19,6 +19,54 @@ msgstr ""
 msgid "Rabbit identity"
 msgstr "Identité du lapin"
 
+msgid "Warren"
+msgstr "Garenne"
+
+msgid "Set a friendly name on System Information to discover other rabbits."
+msgstr "Définissez un nom dans Informations système pour découvrir les autres lapins."
+
+msgid "Warren service unavailable. Discovery and coordination are not active."
+msgstr "Service Garenne indisponible. La découverte et la coordination sont inactives."
+
+msgid "Rabbits"
+msgstr "Lapins"
+
+msgid "this rabbit"
+msgstr "ce lapin"
+
+msgid "in this Warren"
+msgstr "dans cette garenne"
+
+msgid "coordinator"
+msgstr "coordinateur"
+
+msgid "This rabbit is the coordinator."
+msgstr "Ce lapin est le coordinateur."
+
+msgid "Warren code:"
+msgstr "Code de la garenne :"
+
+msgid "Leave Warren"
+msgstr "Quitter la garenne"
+
+msgid "Create a Warren or join one using its code. Share the code with the other rabbits."
+msgstr "Créez une garenne ou rejoignez-en une avec son code. Partagez le code avec les autres lapins."
+
+msgid "Create Warren"
+msgstr "Créer une garenne"
+
+msgid "Warren code"
+msgstr "Code de la garenne"
+
+msgid "Join Warren"
+msgstr "Rejoindre une garenne"
+
+msgid "Enter a 32-character Warren code."
+msgstr "Saisissez un code de garenne de 32 caractères."
+
+msgid "Warren settings saved."
+msgstr "Paramètres de la garenne enregistrés."
+
 msgid "Friendly name"
 msgstr "Nom du lapin"
 

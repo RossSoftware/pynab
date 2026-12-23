@@ -39,11 +39,13 @@ from .views import (
     NabWebUpgradeStatusView,
     NabWebUpgradeView,
     NabWebView,
+    NabWebWarrenView,
 )
 
 urlpatterns: List[Union[URLResolver, URLPattern]] = [
     path("", NabWebView.as_view()),
     path("services/", NabWebServicesView.as_view()),
+    path("warren/", NabWebWarrenView.as_view()),
     path("rfid/", NabWebRfidView.as_view()),
     # Same page: the NFC menu entry, for links from other tools.
     path("nfc/", NabWebRfidView.as_view()),

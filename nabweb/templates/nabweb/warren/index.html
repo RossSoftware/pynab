@@ -1,0 +1,51 @@
+{% extends 'nabweb/_base.html' %}
+{% load i18n %}
+{% block subtitle %}{% trans "Warren" %}{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-xl-8 col-lg-10 mb-3">
+    <div class="card">
+      <div class="card-header"><h5>{% trans "Warren" %}</h5></div>
+      <div class="card-body">
+        {% if settings_message %}<div class="alert alert-success">{{ settings_message }}</div>{% endif %}
+        {% if not rabbit.name %}
+        <div class="alert alert-info">{% trans "Set a friendly name on System Information to discover other rabbits." %}</div>
+        {% endif %}
+        {% if warren_error %}
+        <div class="alert alert-warning">{% trans "Warren service unavailable. Discovery and coordination are not active." %}</div>
+        {% endif %}
+        <h6>{% trans "Rabbits" %}</h6>
+        <ul>
+          <li>{{ rabbit.name|default:"—" }} ({% trans "this rabbit" %})</li>
+          {% for peer in warren.peers %}
+          <li>{{ peer.name }}
+            {% if rabbit.warren_group and peer.group == rabbit.warren_group %}({% trans "in this Warren" %}){% endif %}
+            {% if peer.id == warren.coordinator %}({% trans "coordinator" %}){% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+        {% if warren.coordinator == warren.id and warren.id %}<p>{% trans "This rabbit is the coordinator." %}</p>{% endif %}
+        {% if rabbit.warren_group %}
+        <p>{% trans "Warren code:" %} <code>{{ rabbit.warren_group }}</code></p>
+        <form method="post">{% csrf_token %}<button class="btn btn-secondary" name="action" value="leave">{% trans "Leave Warren" %}</button></form>
+        {% else %}
+        <p>{% trans "Create a Warren or join one using its code. Share the code with the other rabbits." %}</p>
+        {% if rabbit.name %}
+        <form method="post">{% csrf_token %}<button class="btn btn-primary" name="action" value="create">{% trans "Create Warren" %}</button></form>
+        <hr>
+        <form method="post">
+          {% csrf_token %}
+          <div class="form-group">
+            <label for="id_group">{% trans "Warren code" %}</label>
+            <input class="form-control" id="id_group" name="group" maxlength="32" required value="{{ group_form.group.value|default_if_none:'' }}">
+            {% for error in group_form.group.errors %}<div class="text-danger" role="alert">{{ error }}</div>{% endfor %}
+          </div>
+          <button class="btn btn-primary" name="action" value="join">{% trans "Join Warren" %}</button>
+        </form>
+        {% endif %}
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

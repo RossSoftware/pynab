@@ -11,6 +11,7 @@ import socket
 import subprocess
 import tempfile
 import threading
+import uuid
 
 from django import forms
 from django.apps import apps
@@ -24,9 +25,10 @@ from django.utils.translation import gettext_lazy as _
 from django.utils.translation import to_language, to_locale
 from django.views.generic import View
 
-from nabcommon import hardware
+from nabcommon import hardware, warren
 from nabcommon.nabservice import NabService
 from nabd.i18n import Config
+from nabwarrend.nabwarrend import NabWarrend
 
 from . import tag_pictures
 from .models import RabbitConfig, Tag
@@ -631,6 +633,55 @@ class RabbitNameForm(forms.Form):
     name = forms.CharField(max_length=64, required=False)
 
 
+class WarrenGroupForm(forms.Form):
+    group = forms.RegexField(
+        regex=r"\A[0-9a-fA-F]{32}\Z",
+        max_length=32,
+        error_messages={"invalid": _("Enter a 32-character Warren code.")},
+    )
+
+
+class NabWebWarrenView(BaseView):
+    def template_name(self):
+        return "nabweb/warren/index.html"
+
+    def get_context(self):
+        context = super().get_context()
+        config = RabbitConfig.load()
+        context["rabbit"] = config
+        context["group_form"] = WarrenGroupForm()
+        try:
+            context["warren"] = asyncio.run(
+                warren.request({"type": "status"}, 2)
+            )
+        except (OSError, asyncio.TimeoutError, ValueError):
+            logging.warning("Could not query Warren daemon", exc_info=True)
+            context["warren_error"] = True
+        return context
+
+    def post(self, request, *args, **kwargs):
+        config = RabbitConfig.load()
+        action = request.POST.get("action")
+        form = WarrenGroupForm(request.POST)
+        if action == "leave":
+            config.warren_group = ""
+        elif action == "create" and config.name:
+            config.warren_group = uuid.uuid4().hex
+        elif action == "join" and config.name:
+            if not form.is_valid():
+                context = self.get_context()
+                context["group_form"] = form
+                return render(request, self.template_name(), context=context)
+            config.warren_group = form.cleaned_data["group"].lower()
+        else:
+            return HttpResponseBadRequest("Invalid Warren action.")
+        config.save(update_fields=["warren_group"])
+        NabWarrend.signal_daemon()
+        context = self.get_context()
+        context["settings_message"] = _("Warren settings saved.")
+        return render(request, self.template_name(), context=context)
+
+
 class HostnameForm(forms.Form):
     hostname = forms.CharField(
         max_length=63,
@@ -765,7 +816,8 @@ class NabWebSytemInfoView(BaseView):
             if form.is_valid():
                 config = RabbitConfig.load()
                 config.name = form.cleaned_data["name"]
-                config.save()
+                config.save(update_fields=["name"])
+                NabWarrend.signal_daemon()
                 message = _("Rabbit name saved.")
             else:
                 message = None

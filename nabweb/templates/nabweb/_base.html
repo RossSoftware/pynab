@@ -31,6 +31,7 @@
         <ul class="navbar-nav mr-auto">
           <li><a class="nav-link{% if request.path == '/' %} active{% endif %}" href="{% if request.path == '/' %}#{% else %}/{% endif %}">{% trans "Home" %}{% if request.path == '/' %} <span class="sr-only">{% trans "(current)" %}{% endif %}</span></a></li>
           <li><a class="nav-link{% if request.path == '/services/' %} active{% endif %}" href="{% if request.path == '/services/' %}#{% else %}/services/{% endif %}">{% trans "Services" %}{% if request.path == '/services/' %}  <span class="sr-only">{% trans "(current)" %}</span>{% endif %}</a></li>
+          <li><a class="nav-link{% if request.path == '/warren/' %} active{% endif %}" href="{% if request.path == '/warren/' %}#{% else %}/warren/{% endif %}">{% trans "Warren" %}{% if request.path == '/warren/' %} <span class="sr-only">{% trans "(current)" %}</span>{% endif %}</a></li>
           {% if request.path == '/rfid/' or request.path == '/nfc/' %}
           <li><a class="nav-link active" href="#">{% trans "NFC" %}  <span class="sr-only">{% trans "(current)" %}</span></a></li>
           {% else %}

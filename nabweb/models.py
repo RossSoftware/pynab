@@ -5,6 +5,8 @@ from nabcommon.singleton_model import SingletonModel
 
 class RabbitConfig(SingletonModel):
     name = models.CharField(max_length=64, blank=True, default="")
+    warren_id = models.CharField(max_length=32, blank=True, default="")
+    warren_group = models.CharField(max_length=32, blank=True, default="")
 
 
 class Tag(models.Model):

@@ -74,7 +74,7 @@ class NabClockd(nabservice.NabService):
             )
         return False
 
-    async def chime(self, hour: int) -> None:
+    async def chime(self, hour: int, slot=None) -> None:
         now = datetime.datetime.now()
         expiration = now + datetime.timedelta(minutes=3)
         # TODO: randomly play a message from all/
@@ -82,7 +82,15 @@ class NabClockd(nabservice.NabService):
             '{"type":"message",'
             '"signature":{"audio":["nabclockd/signature.mp3"]},'
             '"body":[{"audio":["nabclockd/' + str(hour) + '/*.mp3"]}],'
-            '"expiration":"' + expiration.isoformat() + '"}\r\n'
+            '"expiration":"'
+            + expiration.isoformat()
+            + '",'
+            + (
+                '"warren_event":' + str(slot)
+                if slot is not None
+                else '"warren_bypass":true'
+            )
+            + "}\r\n"
         )
         self.writer.write(packet.encode("utf8"))
         await self.writer.drain()
@@ -238,7 +246,9 @@ class NabClockd(nabservice.NabService):
                                 self.asleep = None
                                 self.requested_asleep = False
                             elif r == "chime":
-                                await self.chime(now.hour)
+                                await self.chime(
+                                    now.hour, int(now.timestamp() // 60)
+                                )
                                 self.last_chime = now.hour
                             elif r == "reset_last_chime":
                                 self.last_chime = None

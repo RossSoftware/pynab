@@ -8,7 +8,7 @@
 
 ## Purpose of this fork
 
-This fork plans to add **multi-rabbit cohabitation** features so multiple Nabaztag rabbits can live together peacefully, coordinating their activities so that they do not speak over one another. These capabilities are development goals and are not yet available.
+This fork adds **multi-rabbit cohabitation** features so multiple Nabaztag rabbits can coordinate their activities.
 
 ## Boards
 
@@ -35,8 +35,34 @@ Before flashing the card, read the release's "Before you start" section for defa
 On the **System Information** page, you can optionally give each rabbit a
 friendly name and set its Raspberry Pi hostname separately. Use a unique
 hostname for each rabbit on the network; changing it may require reconnecting
-using the new name. The friendly name is stored locally for future integration;
-it does not yet enable communication between rabbits.
+using the new name. A named rabbit advertises its friendly name to other
+Pynab rabbits on the local network; clearing the name disables discovery.
+
+### Warren
+
+On the **Warren** page, create a Warren on one rabbit and enter its code on
+the other named rabbits. The page lists discovered rabbits, even those outside
+the Warren. Each Warren elects a coordinator and queues background audio so
+that its rabbits normally take turns. For hourly chimes, one eligible rabbit
+is chosen at random. Rabbits outside a Warren continue to work independently.
+
+Discovery uses IPv4 UDP broadcast and requires the rabbits to be on the same
+local broadcast network; guest Wi-Fi or client isolation may prevent it.
+Names, identifiers and Warren codes are visible on that network. The code is
+not a password and the protocol does not authenticate peers: use a trusted
+network. The daemon uses UDP port 10544 and a local-only TCP port 10545.
+During network or daemon failures, rabbits fall back to independent playback,
+so overlap or duplicate chimes can occur. Interactive book playback, voice
+and RFID feedback, voice-requested time announcements, and radio bypass
+coordination to remain responsive; these can overlap other audio.
+Background audio may wait briefly after a coordinator change.
+After a three-minute wait, audio without an earlier expiry falls back to local
+playback even if the coordinator is still busy.
+
+Only scheduled chimes for the same actual minute are grouped, so rabbits with
+different local time zones announce independently if their hourly boundaries
+do not coincide. Rabbit clocks should be synchronized. Discovery and
+coordination have not yet been validated on physical rabbits.
 
 A rabbit running Bookworm receives new Pynab versions through the usual update process (the code works on both Debian versions), but its operating system stays on Bookworm. To move to Trixie, flash the new image: an in-place OS upgrade from Bookworm to Trixie is not supported.
 
@@ -141,6 +167,7 @@ See the [nabd protocol](PROTOCOL.md).
 - `nabairqualityd`: air quality service daemon
 - `nabbookd`: interactive books service daemon
 - `nabclockd`: clock service daemon
+- `nabwarrend`: local discovery and Warren coordination daemon
 - `nabsurprised`: surprises service daemon
 - `nabtaichid`: tai chi service daemon
 - `nabmastodond`: Mastodon service daemon

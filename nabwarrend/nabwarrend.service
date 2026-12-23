@@ -1,0 +1,17 @@
+[Unit]
+Description=Nabaztag Warren daemon
+After=nabd.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+Restart=always
+RestartSec=1
+User=root
+WorkingDirectory=/opt/pynab
+EnvironmentFile=/opt/pynab/nabwarrend/nabwarrend.conf
+ExecStart=/opt/pynab/venv/bin/python -m nabwarrend.nabwarrend
+PIDFile=/run/nabwarrend.pid
+
+[Install]
+WantedBy=multi-user.target

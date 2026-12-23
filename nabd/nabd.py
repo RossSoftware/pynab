@@ -18,7 +18,7 @@ import dateutil.parser
 from lockfile import AlreadyLocked, LockFailed  # type: ignore
 from lockfile.pidlockfile import PIDLockFile  # type: ignore
 
-from nabcommon import hardware, nablogging, network, settings
+from nabcommon import hardware, nablogging, network, settings, warren
 from nabcommon.nabservice import NabService
 from nabcommon.typing import (
     Animation,
@@ -123,6 +123,9 @@ class Nabd:
         self._ears_moved_task: Optional[asyncio.Future] = None
         self.playing_cancelable = False
         self.playing_request_id: Optional[str] = None
+        self.coordination_task: Optional[asyncio.Task] = None
+        self.coordination_item: Optional[IdleQueueItem] = None
+        self.coordination_action: Optional[str] = None
         # The rfid_write being done: (request_id, writer, task), so that
         # the service that sent it can cancel it.
         self.rfid_write_task: Optional[
@@ -242,6 +245,8 @@ class Nabd:
     async def stop_idle_worker(self):
         async with self.idle_cv:
             self.running = False  # signal to exit
+            if self.coordination_task:
+                self.coordination_task.cancel()
             self.idle_cv.notify()
 
     async def exit_interactive(self):
@@ -286,17 +291,78 @@ class Nabd:
                 else:
                     item = self.idle_queue.popleft()
             else:
-                if item[0]["type"] == "command":
-                    await self.set_state(State.PLAYING)
-                    await self.perform(item[0], item[1])
-                    if len(self.idle_queue) == 0:
-                        await self.set_state(State.IDLE)
-                        break
+                if item[0]["type"] in ("command", "message"):
+                    packet = cast(Union[CommandPacket, MessagePacket], item[0])
+                    lease = None
+                    play = True
+                    if Nabd.needs_coordination(packet):
+                        self.idle_cv.release()
+                        self.coordination_item = item
+                        self.coordination_action = None
+                        try:
+                            self.coordination_task = asyncio.create_task(
+                                self.coordinate_playback(packet)
+                            )
+                            try:
+                                play, lease = await self.coordination_task
+                            except asyncio.CancelledError:
+                                if self.running:
+                                    if not self.coordination_action:
+                                        raise
+                                else:
+                                    return
+                        finally:
+                            await self.idle_cv.acquire()
+                            self.coordination_task = None
+                        action = self.coordination_action
+                        self.coordination_item = None
+                        self.coordination_action = None
+                        if not self.running:
+                            if lease:
+                                await warren.release(lease)
+                            return
+                        if action == "cancel":
+                            if lease:
+                                await warren.release(lease)
+                            self.write_response_packet(
+                                packet, STATUS_CANCELED, item[1]
+                            )
+                            if not self.idle_queue:
+                                break
+                            item = self.idle_queue.popleft()
+                            continue
+                        if action == "preempt":
+                            if lease:
+                                await warren.release(lease)
+                            self.idle_queue.insert(1, item)
+                            if self.state != State.IDLE:
+                                break
+                            item = self.idle_queue.popleft()
+                            continue
+                        if self.state != State.IDLE:
+                            if lease:
+                                await warren.release(lease)
+                            self.idle_queue.appendleft(item)
+                            break
+                    if "expiration" in packet and self.is_past(
+                        packet["expiration"]
+                    ):
+                        if lease:
+                            await warren.release(lease)
+                        self.write_response_packet(
+                            packet, STATUS_EXPIRED, item[1]
+                        )
+                    elif not play:
+                        self.write_response_packet(
+                            packet, STATUS_CANCELED, item[1]
+                        )
                     else:
-                        item = self.idle_queue.popleft()
-                elif item[0]["type"] == "message":
-                    await self.set_state(State.PLAYING)
-                    await self.perform(item[0], item[1])
+                        await self.set_state(State.PLAYING)
+                        try:
+                            await self.perform(packet, item[1])
+                        finally:
+                            if lease:
+                                await warren.release(lease)
                     if len(self.idle_queue) == 0:
                         await self.set_state(State.IDLE)
                         break
@@ -350,6 +416,40 @@ class Nabd:
                         item = self.idle_queue.popleft()
                 else:
                     raise RuntimeError(f"Unexpected packet {item[0]}")
+
+    @staticmethod
+    def needs_coordination(packet):
+        if packet.get("warren_bypass"):
+            return False
+        items = packet.get("sequence", packet.get("body", []))
+        signature = packet.get("signature", {})
+        return "audio" in signature or any("audio" in item for item in items)
+
+    async def coordinate_playback(self, packet):
+        if not self.needs_coordination(packet):
+            return True, None
+        try:
+            if "warren_event" in packet:
+                decision = await warren.request(
+                    {"type": "chime", "slot": packet["warren_event"]}, 11
+                )
+                if not isinstance(decision.get("play"), bool):
+                    raise ValueError("Invalid Warren chime decision")
+                if not decision["play"]:
+                    return False, None
+            timeout = 180.0
+            if "expiration" in packet:
+                expiration = dateutil.parser.isoparse(packet["expiration"])
+                now = datetime.datetime.now(tz=expiration.tzinfo)
+                timeout = max(
+                    0.001, min(timeout, (expiration - now).total_seconds())
+                )
+            return True, await warren.acquire(timeout)
+        except (OSError, asyncio.TimeoutError, ValueError):
+            logging.warning(
+                "Warren unavailable; playing locally", exc_info=True
+            )
+            return True, None
 
     def is_past(self, isodatestr):
         # Python 3.7's fromisoformat only parses output of isoformat, not all
@@ -558,8 +658,19 @@ class Nabd:
                 self.loop.create_task(self.perform(packet, writer))
             else:
                 async with self.idle_cv:
-                    self.idle_queue.append((packet, writer))
+                    item = (packet, writer)
+                    if packet.get("warren_bypass") and self.coordination_task:
+                        self.preempt_coordination(item)
+                    else:
+                        self.idle_queue.append(item)
                     self.idle_cv.notify()
+
+    def preempt_coordination(self, item: IdleQueueItem) -> None:
+        assert self.coordination_task is not None
+        self.idle_queue.appendleft(item)
+        if self.coordination_action != "cancel":
+            self.coordination_action = "preempt"
+        self.coordination_task.cancel()
 
     def __check_perform_packet(
         self, packet: AnyPacket, slot: str, writer: asyncio.StreamWriter
@@ -580,6 +691,24 @@ class Nabd:
         if "request_id" in packet:
             request_id = packet["request_id"]
             if (
+                self.coordination_item
+                and self.coordination_item[1] == writer
+                and self.coordination_item[0].get("request_id") == request_id
+                and self.coordination_task
+            ):
+                if self.coordination_item[0].get("cancelable", True):
+                    self.coordination_action = "cancel"
+                    self.coordination_task.cancel()
+                else:
+                    self.write_response_packet(
+                        packet,
+                        status_error(
+                            "NotCancelable",
+                            "Waiting command is not cancelable",
+                        ),
+                        writer,
+                    )
+            elif (
                 self.rfid_write_task is not None
                 and self.rfid_write_task[0] == request_id
                 and self.rfid_write_task[1] == writer
@@ -664,7 +793,11 @@ class Nabd:
                 )
             else:
                 async with self.idle_cv:
-                    self.idle_queue.append((packet, writer))
+                    item = (packet, writer)
+                    if self.coordination_task:
+                        self.preempt_coordination(item)
+                    else:
+                        self.idle_queue.append(item)
                     self.idle_cv.notify()
         else:  # packet["mode"] == "idle":
             if "events" in packet:

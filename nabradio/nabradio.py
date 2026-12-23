@@ -22,6 +22,7 @@ class NabRadio(NabService):
             f'{{"type":"message",'
             f'"signature":{{"audio":["nabradio/*.mp3"]}},'
             f'"body":[{{"audio":["{streaming_url}"]}}],'
+            '"warren_bypass":true,'
             f'"expiration":"{expiration.isoformat()}"}}\r\n'
         )
         self.writer.write(packet.encode("utf8"))

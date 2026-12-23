@@ -144,6 +144,11 @@ Si la même chorégraphie est indiquée pour les différentes séquences, elle n
 
 Le slot `"cancelable"` est optionnel. Par défaut, la commande sera annulée par un click sur le bouton. Si `cancelable` est `false`, la commande n'est pas annulée par le bouton (le service doit gérer le bouton).
 
+Les commandes avec audio sont normalement coordonnées avec le Warren avant
+lecture. Le champ optionnel `"warren_bypass":true` réserve la lecture
+immédiate aux interactions (par exemple une radio), qui peuvent se chevaucher
+avec d'autres lapins. Les commandes en mode interactif restent immédiates.
+
 ## Paquets `message`
 
 Messages à faire diffuser par le lapin.
@@ -172,6 +177,13 @@ Les slots `"audio"` et `"choreography"` sont optionnels.
 La signature est jouée en premier, suivi du corps du message, puis la signature est rejouée.
 
 Le slot `"cancelable"` est optionnel. Par défaut, la commande sera annulée par un clic sur le bouton. Si `cancelable` est `false`, la commande n'est pas annulée par le bouton (le service doit gérer le bouton).
+
+Les messages avec audio sont normalement coordonnés avec le Warren.
+`"warren_bypass":true` permet une lecture interactive immédiate.
+`"warren_event"` est réservé aux annonces horaires programmées : il contient
+la minute Unix UTC de l'événement et permet au Warren de choisir un seul
+lapin. Une annonce non choisie reçoit la réponse `canceled`. En cas de panne
+du Warren, la lecture locale continue et les sons peuvent se chevaucher.
 
 ## Paquets `cancel`
 
