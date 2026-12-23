@@ -1,4 +1,4 @@
-name: 🏗️  Build
+name: 🏗️  Ross Pynab images
 on:
   push:
     tags:
@@ -15,24 +15,10 @@ jobs:
   test_suite:
     name: Run test suite
     runs-on: ubuntu-latest
-    # The Pi Zero 2 W target is experimental (#4): its failure must not
-    # block the Pi Zero W image and its release.
-    continue-on-error: ${{ matrix.experimental }}
     strategy:
       fail-fast: false
       matrix:
-        target: [zero_dietpi, zero2_dietpi]
-        include:
-        - target: zero_dietpi
-          cpu: arm1176
-          cpu_info: cpuinfo/raspberrypi_zero_w
-          base_image: https://dietpi.com/downloads/images/DietPi_RPi1-ARMv6-Trixie.img.xz
-          experimental: false
-        - target: zero2_dietpi
-          cpu: cortex-a7
-          cpu_info: cpuinfo/raspberrypi_zero2_w
-          base_image: https://dietpi.com/downloads/images/DietPi_RPi2-ARMv7-Trixie.img.xz
-          experimental: true
+        target: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["zero_dietpi", "zero2_dietpi"]' || '["zero2_dietpi"]') }}
     steps:
       - name: Checkout pynab
         uses: actions/checkout@v7
@@ -42,9 +28,9 @@ jobs:
         id: arm_runner_tests
         with:
           image_additional_mb: 4096
-          base_image: ${{ matrix.base_image }}
-          cpu: ${{ matrix.cpu }}
-          cpu_info: ${{ matrix.cpu_info }}
+          base_image: ${{ matrix.target == 'zero_dietpi' && 'https://dietpi.com/downloads/images/DietPi_RPi1-ARMv6-Trixie.img.xz' || 'https://dietpi.com/downloads/images/DietPi_RPi2-ARMv7-Trixie.img.xz' }}
+          cpu: ${{ matrix.target == 'zero_dietpi' && 'arm1176' || 'cortex-a7' }}
+          cpu_info: ${{ matrix.target == 'zero_dietpi' && 'cpuinfo/raspberrypi_zero_w' || 'cpuinfo/raspberrypi_zero2_w' }}
           copy_repository_path: /opt/pynab
           optimize_image: no
           commands: |
@@ -67,24 +53,10 @@ jobs:
   create_image:
     name: Build image
     runs-on: ubuntu-latest
-    # The Pi Zero 2 W target is experimental (#4): its failure must not
-    # block the Pi Zero W image and its release.
-    continue-on-error: ${{ matrix.experimental }}
     strategy:
       fail-fast: false
       matrix:
-        target: [zero_dietpi, zero2_dietpi]
-        include:
-        - target: zero_dietpi
-          cpu: arm1176
-          cpu_info: cpuinfo/raspberrypi_zero_w
-          base_image: https://dietpi.com/downloads/images/DietPi_RPi1-ARMv6-Trixie.img.xz
-          experimental: false
-        - target: zero2_dietpi
-          cpu: cortex-a7
-          cpu_info: cpuinfo/raspberrypi_zero2_w
-          base_image: https://dietpi.com/downloads/images/DietPi_RPi2-ARMv7-Trixie.img.xz
-          experimental: true
+        target: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["zero_dietpi", "zero2_dietpi"]' || '["zero2_dietpi"]') }}
     steps:
       - name: Checkout pynab
         uses: actions/checkout@v7
@@ -118,9 +90,9 @@ jobs:
         id: arm_runner_install
         with:
           image_additional_mb: 4096
-          base_image: ${{ matrix.base_image }}
-          cpu: ${{ matrix.cpu }}
-          cpu_info: ${{ matrix.cpu_info }}
+          base_image: ${{ matrix.target == 'zero_dietpi' && 'https://dietpi.com/downloads/images/DietPi_RPi1-ARMv6-Trixie.img.xz' || 'https://dietpi.com/downloads/images/DietPi_RPi2-ARMv7-Trixie.img.xz' }}
+          cpu: ${{ matrix.target == 'zero_dietpi' && 'arm1176' || 'cortex-a7' }}
+          cpu_info: ${{ matrix.target == 'zero_dietpi' && 'cpuinfo/raspberrypi_zero_w' || 'cpuinfo/raspberrypi_zero2_w' }}
           optimize_image: yes
           copy_repository_path: /opt/pynab
           commands: |
