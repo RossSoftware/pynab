@@ -8,18 +8,17 @@ Pynab drives Nabaztag (v1) and Nabaztag:tag (v2) rabbits fitted with a TagTagTag
 
 ## Branches and releases
 
-- `trixie`: development branch and GitHub default since v1.0.2+wz2.0.0. A push runs the Python 3.11 and 3.13 tests and builds the Trixie images (no release).
+- `trixie`: development branch and GitHub default since v1.0.2+wz2.0.0. A push runs the Python 3.11 and 3.13 tests but does not build images.
 - `bookworm`: frozen at v1.0.2+wz1.0.0 (Bookworm image), kept for reference.
-- `releng`: release branch, fast-forwarded from `trixie`. A push builds the images and creates a **draft prerelease** tagged `latest`.
+- `releng`: release branch, fast-forwarded from `trixie`. A manual image workflow run creates a **draft prerelease** tagged `latest`.
 - `release`: what published images and community rabbits follow (the web upgrade page warns when a rabbit does not track `origin/release`). Fast-forward it from `trixie`, then push a tag: `git push fork trixie:release`, then `git tag vX.Y.Z+wzA.B.C && git push fork <tag>`. A tag builds the image and a full release (NabBlockly from `master` on Erlang/OTP 24+).
-- Images: automatic builds make `pynab-<name>-zero2_dietpi.img.xz` (Pi Zero 2 W, DietPi RPi2-ARMv7, armv7l, Debian armhf); manual runs also make `zero_dietpi` (Pi Zero W, DietPi RPi1-ARMv6). Failures for either selected target fail the workflow. The former 64-bit Zero 2 W image is no longer built or supported.
+- Images: release tag builds make `pynab-<name>-zero2_dietpi.img.xz` (Pi Zero 2 W, DietPi RPi2-ARMv7, armv7l, Debian armhf); manual runs also make `zero_dietpi` (Pi Zero W, DietPi RPi1-ARMv6). Failures for either selected target fail the workflow. The former 64-bit Zero 2 W image is no longer built or supported.
 - Versions: `v<upstream base>+wz<fork version>`. The upstream base stays `1.0.2` until upstream releases again. `wz1.x.y` = Bookworm fixes and features, `wz2.0.0` = Trixie, `wz3.0.0` = Forky.
 - `fl`: f-laurens' branch (Bullseye, Python 3.9), the base of this fork. `nabaztag2018/pynab` is the original upstream.
 - Releases (`softprops/action-gh-release`, pinned by SHA in `ross-pynab-images.yml`; it replaced `marvinpinto/action-automatic-releases` in Dec. 2026):
   - A `releng` build moves the `latest` tag to its commit and creates or updates the single `latest` draft prerelease: it reuses the existing draft, replaces its images and rewrites its notes. Notes = the commits since the last `v*` tag (`git log`) + GitHub's generated notes (merged PRs, "Full Changelog" link). Do not edit these notes by hand: the next `releng` build overwrites them.
   - A tag build creates a **draft** release for the tag with the same kind of notes (commits since the previous `v*` tag). Add the hand-written notes on top, then publish it after a test on a rabbit (`gh api -X PATCH .../releases/<id> -f tag_name=<tag> -F draft=false -f make_latest=true`).
   - Always pass `tag_name` when PATCHing a draft: a PATCH without it detached the draft from its tag.
-  - Pushing `releng` and a tag on the same commit builds two images; for a release, cancel the `releng` Build run (its notes would be empty, its images duplicate the tag's).
   - Never re-push or re-run a release tag: the tag build would find the published release, replace its images and overwrite its hand-written notes.
   - Draft release URLs are `/releases/tag/untagged-*`; find drafts with `gh api repos/Wulfaz/pynab/releases`.
 
@@ -76,7 +75,7 @@ On a rabbit, `/opt/pynab` belongs to `dietpi`: run git and upgrades as that user
 
 What the Trixie port (wz2.0.0, `git diff v1.0.2+wz1.0.0..v1.0.2+wz2.0.0`) had to touch, as a checklist for the next one (Forky, wz3.0.0):
 
-- CI: the DietPi base image URLs in `ross-pynab-images.yml` (`DietPi_RPi1-ARMv6-<Release>.img.xz` and `DietPi_RPi2-ARMv7-<Release>.img.xz`, test suite and image jobs), the branch lists in `ross-pynab-images.yml` and `tests-py311.yml`, the Python version matrix in `tests-py311.yml`, and a quick driver build job (`drivers-trixie.yml`, same two base images, kernels rpi-v6 and rpi-v7).
+- CI: the DietPi base image URLs in `ross-pynab-images.yml` (`DietPi_RPi1-ARMv6-<Release>.img.xz` and `DietPi_RPi2-ARMv7-<Release>.img.xz`, test suite and image jobs), the tag filters in `ross-pynab-images.yml`, the branch list and Python version matrix in `tests-py311.yml`, and a quick driver build job (`drivers-trixie.yml`, same two base images, kernels rpi-v6 and rpi-v7).
 - `install.sh`: the `VERSION_CODENAME` branches that pick the system Python, Kaldi's tarball (Trixie reuses the raspbian12 armv6l one, raspbian12 armv7l for DietPi's Debian armhf ARMv7 image, debian12 aarch64) and its OpenBLAS fix-up, packages that disappeared (apt candidate checks), systemd directories that disappeared.
 - `setup`: kernel headers package, packages, rebar3 version for the Erlang/OTP release, driver branches.
 - `requirements.txt`: `python_version` markers for the new Python (Django, NLU stack, pyalsaaudio, mypy/django-stubs), and py-kaldi-asr wheels for it (cp3XX armv6l/armv7l/aarch64, Wulfaz/py-kaldi-asr releases). The snips-nlu-parsers/utils fork wheels are `py3-none` and need no rebuild, unless their Rust/Python build breaks.

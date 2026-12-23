@@ -6,9 +6,10 @@ ensure the contribution process is easy and effective for everyone involved.
 
 This fork runs Pynab on Debian 13 (Trixie) with Python 3.13, and still on
 Debian 12 (Bookworm) with Python 3.11. Its development branch is `trixie`;
-`release` is the branch used for published images, and `releng` builds a draft
-prerelease. The `bookworm` branch is frozen at v1.0.2+wz1.0.0.
-Automatic builds make `zero2_dietpi` for the Raspberry Pi Zero 2 W (32 bits,
+`release` is the branch used for published images, and a manual build on
+`releng` creates a draft prerelease. The `bookworm` branch is frozen at
+v1.0.2+wz1.0.0.
+Release tag builds make `zero2_dietpi` for the Raspberry Pi Zero 2 W (32 bits,
 armv7l). Manually running the image workflow also builds `zero_dietpi` for
 the Raspberry Pi Zero W. The 32-bit v1.0.2+wz2.1.0 image has been tested on
 one rabbit.
@@ -120,8 +121,8 @@ If your pull request is related to an open issue *XXX*, make sure your initial c
 starts with *Resolves #XXX*, so that the pull request is automatically linked to the issue.
 
 GitHub Actions covers code style, code quality and unit tests (Python 3.11
-and 3.13). The image workflow tests and builds Trixie on an emulated
-Raspberry Pi Zero 2 W; manual runs also test and build for the Zero W.
+and 3.13). On a release tag, the image workflow tests and builds Trixie on an
+emulated Raspberry Pi Zero 2 W; manual runs also test and build for the Zero W.
 Failures for either selected target fail the workflow.
 
 If tests fail, fix them and push to the branch, either with new commits or
@@ -164,7 +165,7 @@ enabled for the repository.
    ```
    The tag starts the image build and creates a draft release. Keep `release`
    unchanged until the build finishes: the image setup clones that branch,
-   not the tag. A push to `trixie` also builds images separately.
+   not the tag. Branch pushes do not start image builds.
 
 4. Check the [image workflow](https://github.com/RossSoftware/pynab/actions/workflows/ross-pynab-images.yml).
    To include a Zero W image, wait for the automatic build to finish, then
@@ -177,10 +178,8 @@ enabled for the repository.
    publish it.
 
 Do not re-push or rerun a published release tag: the build can replace its
-images and overwrite its release notes. Pushing `releng` instead creates or
-updates a separate `latest` draft prerelease. A manually built Zero W asset
-already attached to that draft is not removed by later automatic builds and
-may therefore be stale.
+images and overwrite its release notes. Manually running the workflow on
+`releng` creates or updates a separate `latest` draft prerelease.
 
 ## How to test a contributor Pull Request
 

@@ -1,7 +1,7 @@
 # Nabaztag in Python for Raspberry Pi
 
 [![python-lint](https://github.com/RossSoftware/pynab/actions/workflows/python-lint.yml/badge.svg?branch=releng)](https://github.com/RossSoftware/pynab/actions/workflows/python-lint.yml)
-[![build (qemu)](https://github.com/RossSoftware/pynab/actions/workflows/ross-pynab-images.yml/badge.svg?branch=trixie)](https://github.com/RossSoftware/pynab/actions/workflows/ross-pynab-images.yml)
+[Image builds](https://github.com/RossSoftware/pynab/actions/workflows/ross-pynab-images.yml)
 [![tests](https://github.com/RossSoftware/pynab/actions/workflows/tests-py311.yml/badge.svg?branch=trixie)](https://github.com/RossSoftware/pynab/actions/workflows/tests-py311.yml)
 [![Code style: black](https://img.shields.io/badge/code%20style-black-000000.svg)](https://github.com/psf/black)
 [![Twitter](https://img.shields.io/twitter/follow/nabaztagtagtag?label=Follow&style=social)](https://twitter.com/nabaztagtagtag)
@@ -24,7 +24,7 @@ The [RossSoftware/pynab releases](https://github.com/RossSoftware/pynab/releases
 - Since v1.0.2+rs0.0.1: Debian 13 (Trixie), Python 3.13, kernel 6.18.
 - Historical Wulfaz releases: v1.0.2+wz2.0.0 (Trixie) and v1.0.2+wz1.0.0 (Debian 12/Bookworm).
 
-Automatic builds produce the Raspberry Pi Zero 2 W image; manually running the image workflow also builds the Zero W image. Images are named `pynab-<version>-<board>.img.xz`. Latest release: [v1.0.2+rs0.0.2](https://github.com/RossSoftware/pynab/releases/tag/v1.0.2%2Brs0.0.2).
+Pushing a release tag builds the Raspberry Pi Zero 2 W image; manually running the image workflow also builds the Zero W image. Images are named `pynab-<version>-<board>.img.xz`. Latest release: [v1.0.2+rs0.0.2](https://github.com/RossSoftware/pynab/releases/tag/v1.0.2%2Brs0.0.2).
 - [`pynab-v1.0.2+rs0.0.2-zero_dietpi.img.xz`](https://github.com/RossSoftware/pynab/releases/download/v1.0.2%2Brs0.0.2/pynab-v1.0.2%2Brs0.0.2-zero_dietpi.img.xz): Raspberry Pi Zero W (tested on hardware).
 - [`pynab-v1.0.2+rs0.0.2-zero2_dietpi.img.xz`](https://github.com/RossSoftware/pynab/releases/download/v1.0.2%2Brs0.0.2/pynab-v1.0.2%2Brs0.0.2-zero2_dietpi.img.xz): Raspberry Pi Zero 2 W, 32-bit (armv7l).
 
