@@ -1,77 +1,55 @@
-{% extends 'nabweb/_base.html' %}
-{% load i18n %}
+{% extends 'nabweb/_redesign_base.html' %}
+{% load static i18n %}
 {% block subtitle %}{% trans "Home" %}{% endblock %}
 {% block content %}
-  <div class="jumbotron">
-    <div class="container">
-      <h1 class="display-5">{% trans "Nabaztag configuration" %}</h1>
-      <p class="lead">{% trans "You are currently connected to your rabbit." %}</p>
-      <hr class="my-4">
-      <p>{% trans "First, make sure the language is properly configured below." %}<br>{% trans "Then maybe create an account to connect your Nabaztag to <a target='_blank' href='https://joinmastodon.org' rel='noopener noreferrer'>Mastodon</a> where it may join fellow rabbits <small>(for now, this is only used by ear communion service)</small>." %}</p>
-      <p>{% trans "Eventually, explore the top navigation bar to configure <a href='/services/'>Nabaztag services</a> or <a href='/rfid/'>NFC tags</a>, <a href='/upgrade/'>upgrade software</a>, <a target='_blank' href='/help/'>get help</a> or even visit the <a target='_blank' href='https://github.com/nabaztag2018/pynab' rel='noopener noreferrer'>GitHub repository</a> to start hacking, adding features or simply report bugs." %}</p>
-
-      <p>{% trans "You can also trigger some services with your voice by pushing and holding the button on the rabbit's head." %}</p>
-      <hr class="my-4">
-      <p>{% trans "And do not forget to try <a href='/' onclick='javascript:event.target.port=8080' target='_blank' rel='noopener noreferrer'>NabBlockly</a> and learn how to code with Nabaztag. It's fantastic." %}</p>
+{% static 'nabweb/redesign/icons.svg' as icons %}
+<section class="stage">
+  <div class="stage-text">
+    <div class="who">
+      <p class="rabbit-name" id="rabbit-name">{% if rabbit.name %}{{ rabbit.name }}{% else %}<a href="/system-info/#id_name">{% trans "Give your rabbit a name" %}</a>{% endif %}</p>
+      <a class="role" id="role" href="/warren/" hidden><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><use href="{{ icons }}#i-people"></use></svg>{% trans "Warren coordinator" %}</a>
+    </div>
+    <div aria-live="polite">
+      <h1 id="state-title">{% trans "Checking rabbit status…" %}</h1>
+      <p id="state-detail"></p>
     </div>
   </div>
-  <div class="row">
-    <div class="col-md-6 mb-3">
-      <div class="card" id="language-settings">
-        <form method="post" action="/">
-          {% csrf_token %}
-          <div class="card-header">
-            <h5 class="card-title">{% trans "Language" %}</h5>
-          </div>
-          <div class="card-body">
-            <p>{% trans "The language is used by services with recorded sounds. U.S. English and British English are based on distinct voices." %}</p>
-            <div class="form-group row">
-              <label for="localeSel" class="col-6 col-form-label">{% trans "Language" %}</label>
-              <div class="col-6">
-                <select name="locale" id="localeSel">
-                  {% for locale, name, selected in locales %}
-                  <option value="{{ locale }}" {% if selected %}selected{% endif %}>{{ name }}</option>
-                  {% endfor %}
-                </select>
-              </div>
-            </div>
-          </div>
-          <div class="card-footer">
-            <div class="row mb-2">
-              <div class="col-12">
-                <button type="submit" class="btn btn-primary disabled ml-2 float-right save-button">{% trans "Save" %}</button>
-                <button type="reset" class="btn btn-outline-primary disabled ml-2 float-right reset-button">{% trans "Reset" %}</button>
-              </div>
-            </div>
-          </div>
-        </form>
-      </div>
-    </div>
-  {% for service in services %}
-    {% if forloop.counter|divisibleby:2 %}
-    <div class="row">
-    {% endif %}
-      <div class="settings col-md-6 mb-3" data-url="/{{ service }}/settings"></div>
-    {% if not forloop.counter|divisibleby:2 or forloop.last %}
-    </div>
-    {% endif %}
-  {% endfor %}
+  <svg class="rabbit" viewBox="0 0 300 350" aria-hidden="true">
+    <defs><filter id="blur" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="5"/></filter>
+      <clipPath id="body"><path d="M150 125C178 125 201 134 205 162C208 187 213 206 219 227C225 250 231 285 230 318C229 342 190 350 150 350C110 350 71 342 70 318C69 285 75 250 81 227C87 206 92 187 95 162C99 134 122 125 150 125Z"/></clipPath></defs>
+    <circle class="disc" cx="150" cy="225" r="172"/>
+    <g class="ear ear-l"><path fill="#f6f3fb" d="M96 136C96 86 101 16 114 16C127 16 130 76 130 136A17 17 0 0 1 96 136Z"/><path fill="#dfd7eb" d="M114 16C127 16 130 76 130 136A17 17 0 0 1 119 152C123 100 122 40 114 16Z"/></g>
+    <g class="ear ear-r"><path fill="#f6f3fb" d="M204 136C204 86 199 16 186 16C173 16 170 76 170 136A17 17 0 0 0 204 136Z"/><path fill="#dfd7eb" d="M186 16C199 16 204 86 204 136A17 17 0 0 1 192 152C196 100 194 40 186 16Z"/></g>
+    <g clip-path="url(#body)">
+      <rect x="40" y="110" width="220" height="250" fill="#fff"/><path d="M182 118C198 168 194 212 202 252C208 292 205 328 188 354H244V110Z" fill="#ece6f5"/>
+      <g fill="#ddd4ea"><circle cx="108" cy="280" r="6"/><circle cx="150" cy="280" r="6"/><circle cx="192" cy="280" r="6"/></g>
+      <g filter="url(#blur)"><ellipse class="led led-base" cx="150" cy="346" rx="72" ry="13"/><circle class="led led-l" cx="108" cy="280" r="17"/><circle class="led led-c" cx="150" cy="280" r="17"/><circle class="led led-r" cx="192" cy="280" r="17"/><circle class="led led-nose" cx="150" cy="197" r="17"/></g>
+    </g>
+    <g class="open" fill="#25153c"><ellipse cx="127" cy="172" rx="5" ry="10"/><ellipse cx="173" cy="172" rx="5" ry="10"/></g>
+    <g class="shut" fill="none" stroke="#25153c" stroke-width="4" stroke-linecap="round"><path d="M118 172q9 8 18 0M164 172q9 8 18 0"/></g>
+    <path d="M137 191Q150 187 163 191Q160 198 153 199L152 206Q150 210 148 206L147 199Q140 198 137 191Z" fill="#25153c"/>
+  </svg>
+</section>
+<h2 class="mt-4 mb-3">{% trans "Ask it to do something" %}</h2>
+<form id="quick-actions" data-status-url="{% url 'nabweb.home.status' %}"
+  data-idle="{% trans 'Awake and ready' %}" data-asleep="{% trans 'Fast asleep' %}"
+  data-playing="{% trans 'Performing' %}" data-recording="{% trans 'Listening to you' %}"
+  data-interactive="{% trans 'Busy' %}" data-offline="{% trans 'Can’t reach the rabbit' %}"
+  data-sleep="{% trans 'Next scheduled sleep: %(time)s.' %}" data-wake="{% trans 'Next scheduled wake-up: %(time)s.' %}"
+  data-playing-detail="{% trans 'Playing something right now.' %}" data-recording-detail="{% trans 'Let go of the head button when you have finished speaking.' %}"
+  data-interactive-detail="{% trans 'A service is using the rabbit.' %}" data-offline-detail="{% trans 'Could not reach nabd. Check System Information.' %}"
+  data-name="{% trans 'Give your rabbit a name' %}" data-error="{% trans 'Could not start the action. Please try again.' %}"
+  data-sent="{% trans 'Action requested.' %}">
+  {% csrf_token %}
+  <div class="actions">
+    <button type="button" class="action" style="--c:var(--sky)" data-url="/nabweatherd/settings" data-value="today" disabled><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><use href="{{ icons }}#i-cloud-sun"></use></svg>{% trans "Today's weather" %}</button>
+    <button type="button" class="action" style="--c:var(--sky)" data-url="/nabweatherd/settings" data-value="tomorrow" disabled><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><use href="{{ icons }}#i-cloud-moon"></use></svg>{% trans "Tomorrow's weather" %}</button>
+    <button type="button" class="action" style="--c:var(--lime)" data-url="/nabairqualityd/settings" disabled><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><use href="{{ icons }}#i-wind"></use></svg>{% trans "Air quality" %}</button>
+    <button type="button" class="action" style="--c:var(--orange)" data-url="/nabtaichid/settings" disabled><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><use href="{{ icons }}#i-yin-yang"></use></svg>{% trans "Tai chi" %}</button>
+    <button type="button" class="action" style="--c:var(--pink)" data-url="/nabsurprised/settings" disabled><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><use href="{{ icons }}#i-stars"></use></svg>{% trans "Surprise me" %}</button>
   </div>
-  <script type="text/javascript">
-  $(function() {
-    var form = $('#language-settings form');
-    var saveBtn = form.find('button.save-button');
-    var resetBtn = form.find('button.reset-button');
-    form.find('select').on('change', function() {
-      saveBtn.removeClass('disabled');
-      resetBtn.removeClass('disabled');
-    });
-    $("div.settings").each(function(index, element) {
-      var url = $(element).data('url');
-      $.get(url, function(data) {
-        $(element).html(data);
-      });
-    });
-  });
-  </script>
+</form>
+<p id="action-message" role="status" class="mt-3"></p>
+<p class="quiet mt-4"><a href="/home/settings/">{% trans "Language and Mastodon settings" %}</a> · <a href="/upgrade/">{% trans "Updates" %}</a> · <a href="/help/">{% trans "Help" %}</a></p>
 {% endblock %}
+{% block scripts %}<script src="{% static 'nabweb/redesign/home.js' %}" defer></script>{% endblock %}

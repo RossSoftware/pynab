@@ -25,6 +25,7 @@ from django.utils.translation import gettext_lazy as _
 from django.utils.translation import to_language, to_locale
 from django.views.generic import View
 
+from nabclockd.models import Config as ClockConfig
 from nabcommon import hardware, warren
 from nabcommon.nabservice import NabService
 from nabd.i18n import Config
@@ -124,6 +125,7 @@ class NabWebView(BaseView):
     def get_context(self):
         context = super().get_context()
         context["services"] = BaseView.get_services("home")
+        context["rabbit"] = RabbitConfig.load()
         return context
 
     def post(self, request, *args, **kwargs):
@@ -154,6 +156,130 @@ class NabWebView(BaseView):
             writer.close()
         except Exception:
             pass
+
+
+class NabWebLegacyHomeView(NabWebView):
+    def template_name(self):
+        return "nabweb/legacy-home.html"
+
+
+def scheduled_transition(config, now, state):
+    """Find the next relevant clock transition, using nabclockd's 3am day."""
+    if config.sleep_wakeup_override is not None or state not in (
+        "idle",
+        "asleep",
+    ):
+        return None
+    days = (
+        "monday",
+        "tuesday",
+        "wednesday",
+        "thursday",
+        "friday",
+        "saturday",
+        "sunday",
+    )
+
+    def times(moment):
+        suffix = ""
+        if config.settings_per_day:
+            day = (moment - datetime.timedelta(hours=3)).weekday()
+            suffix = "_" + days[day]
+        return (
+            (
+                getattr(config, "wakeup_hour" + suffix),
+                getattr(config, "wakeup_min" + suffix),
+            ),
+            (
+                getattr(config, "sleep_hour" + suffix),
+                getattr(config, "sleep_min" + suffix),
+            ),
+        )
+
+    def asleep(moment):
+        wake, sleep = times(moment)
+        current = (moment.hour, moment.minute)
+        if wake < sleep:
+            return current < wake or current >= sleep
+        return sleep <= current < wake
+
+    if asleep(now) != (state == "asleep"):
+        return None
+
+    # Day boundaries can change the active schedule at 03:00.
+    clock_times = {(3, 0)}
+    for day in ("", *("_" + name for name in days)):
+        for prefix in ("wakeup", "sleep"):
+            clock_times.add(
+                (
+                    getattr(config, prefix + "_hour" + day),
+                    getattr(config, prefix + "_min" + day),
+                )
+            )
+    start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    desired = state == "idle"
+    for offset in range(9):
+        date = start + datetime.timedelta(days=offset)
+        for hour, minute in sorted(clock_times):
+            candidate = date.replace(hour=hour, minute=minute)
+            if candidate <= now:
+                continue
+            before = asleep(candidate - datetime.timedelta(minutes=1))
+            after = asleep(candidate)
+            if before != after and after == desired:
+                return candidate.strftime("%H:%M")
+    return None
+
+
+class NabWebLiveStatusView(View):
+    async def read_state(self):
+        async with NabdConnection() as conn:
+            line = await asyncio.wait_for(conn.reader.readline(), 0.5)
+            packet = json.loads(line.decode("utf-8"))
+            if (
+                not isinstance(packet, dict)
+                or packet.get("type") != "state"
+                or packet.get("state")
+                not in (
+                    "idle",
+                    "asleep",
+                    "interactive",
+                    "playing",
+                    "recording",
+                )
+            ):
+                raise ValueError("Invalid nabd state packet")
+            return packet["state"]
+
+    def get(self, request):
+        try:
+            state = asyncio.run(self.read_state())
+        except (OSError, asyncio.TimeoutError, ValueError, UnicodeError):
+            logging.warning("Could not read nabd state", exc_info=True)
+            state = "offline"
+        rabbit = RabbitConfig.load()
+        coordinator = False
+        if rabbit.name and rabbit.warren_group:
+            try:
+                status = asyncio.run(warren.request({"type": "status"}, 0.5))
+                coordinator = (
+                    status.get("group") == rabbit.warren_group
+                    and bool(status.get("id"))
+                    and status.get("coordinator") == status.get("id")
+                )
+            except (OSError, asyncio.TimeoutError, ValueError):
+                logging.warning("Could not query Warren daemon", exc_info=True)
+        result = {
+            "state": state,
+            "name": rabbit.name,
+            "coordinator": coordinator,
+            "scheduled_time": scheduled_transition(
+                ClockConfig.load(), datetime.datetime.now(), state
+            ),
+        }
+        response = JsonResponse(result)
+        response["Cache-Control"] = "no-store"
+        return response
 
 
 class NabWebServicesView(BaseView):

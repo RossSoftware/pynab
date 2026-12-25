@@ -95,6 +95,11 @@ sudo ./venv/bin/pytest
 sudo ./venv/bin/python manage.py start_all
 ```
 
+The redesigned Home uses the Bootstrap 5 base and local assets in
+`nabweb/static/nabweb/redesign/`. Other pages still use the Bootstrap 4 base;
+keep the two separate while the remaining pages are converted. Language and
+Mastodon settings remain available from the link on Home.
+
 Before committing your code, make sure the style is conforming by running pre-commit
 ```
 ./venv/bin/pre-commit

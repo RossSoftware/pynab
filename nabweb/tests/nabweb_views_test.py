@@ -1,4 +1,5 @@
 import asyncio
+import datetime
 import json
 import os
 import tempfile
@@ -9,9 +10,12 @@ from unittest import mock
 from django.http import JsonResponse
 from django.test import Client, SimpleTestCase, TestCase
 
+from nabclockd.models import Config as ClockConfig
 from nabcommon import nabservice
+from nabweatherd.models import Config as WeatherConfig
 from nabweb.models import RabbitConfig, Tag
 from nabweb.views import (
+    NabWebLiveStatusView,
     NabWebRfidReadView,
     NabWebRfidResetView,
     NabWebRfidView,
@@ -21,6 +25,7 @@ from nabweb.views import (
     is_response,
     rfid_cancel,
     rfid_write,
+    scheduled_transition,
     update_hosts_hostname,
     wait_for_packet,
 )
@@ -36,6 +41,12 @@ class TestView(TestCase):
         self.assertTrue("nabmastodond" in response.context["services"])
         self.assertTrue("current_locale" in response.context)
         self.assertEqual(response.context["current_locale"], "fr_FR")
+
+    def test_legacy_home_keeps_settings_accessible(self):
+        response = self.client.get("/home/settings/")
+        self.assertTemplateUsed(response, "nabweb/legacy-home.html")
+        self.assertContains(response, "/home/settings/")
+        self.assertContains(self.client.get("/"), "/home/settings/")
 
     def test_post_home_empty(self):
         c = Client()
@@ -81,6 +92,90 @@ class TestView(TestCase):
         self.assertFalse("nabmastodond" in response.context["services"])
         self.assertTrue("current_locale" in response.context)
         self.assertEqual(response.context["current_locale"], "fr_FR")
+
+
+class TestHomeStatus(TestCase):
+    @mock.patch("nabweatherd.views.NabWeatherd.signal_daemon")
+    def test_quick_weather_request_uses_csrf_and_type(self, signal):
+        client = Client(enforce_csrf_checks=True)
+        home = client.get("/")
+        token = home.cookies["csrftoken"].value
+        response = client.put(
+            "/nabweatherd/settings",
+            "type=tomorrow",
+            content_type="application/x-www-form-urlencoded",
+            HTTP_X_CSRFTOKEN=token,
+        )
+        self.assertEqual(response.json(), {"status": "ok"})
+        self.assertEqual(
+            WeatherConfig.load().next_performance_type, "tomorrow"
+        )
+        signal.assert_called_once()
+
+    @mock.patch.object(NabWebLiveStatusView, "read_state")
+    @mock.patch("nabweb.views.warren.request")
+    def test_status_reports_state_name_and_coordinator(self, warren, state):
+        rabbit = RabbitConfig.load()
+        rabbit.name = "Clover"
+        rabbit.warren_group = "a" * 32
+        rabbit.save()
+        state.return_value = "idle"
+        warren.return_value = {
+            "id": "rabbit-id",
+            "coordinator": "rabbit-id",
+            "group": rabbit.warren_group,
+        }
+        response = self.client.get("/home/status")
+        self.assertEqual(response.json()["state"], "idle")
+        self.assertEqual(response.json()["name"], "Clover")
+        self.assertTrue(response.json()["coordinator"])
+        self.assertEqual(response["Cache-Control"], "no-store")
+
+    @mock.patch.object(NabWebLiveStatusView, "read_state")
+    def test_status_handles_unavailable_nabd(self, state):
+        state.side_effect = ConnectionRefusedError()
+        response = self.client.get("/home/status")
+        self.assertEqual(response.json()["state"], "offline")
+        self.assertIsNone(response.json()["scheduled_time"])
+
+
+class TestHomeClock(SimpleTestCase):
+    def test_daily_schedule_and_override(self):
+        config = ClockConfig()
+        now = datetime.datetime(2026, 12, 21, 21, 0)
+        self.assertEqual(scheduled_transition(config, now, "idle"), "22:00")
+        self.assertEqual(
+            scheduled_transition(config, now.replace(hour=23), "asleep"),
+            "07:00",
+        )
+        self.assertIsNone(scheduled_transition(config, now, "asleep"))
+        config.sleep_wakeup_override = True
+        self.assertIsNone(scheduled_transition(config, now, "asleep"))
+
+    def test_per_day_sleep_after_midnight(self):
+        config = ClockConfig(settings_per_day=True)
+        config.sleep_hour_monday = 0
+        config.sleep_min_monday = 30
+        config.wakeup_hour_monday = 8
+        monday = datetime.datetime(2026, 12, 21, 23, 0)
+        self.assertEqual(scheduled_transition(config, monday, "idle"), "00:30")
+        tuesday = datetime.datetime(2026, 12, 22, 1, 0)
+        self.assertEqual(
+            scheduled_transition(config, tuesday, "asleep"), "07:00"
+        )
+
+    @mock.patch("nabweb.views.NabdConnection")
+    def test_reads_and_validates_initial_nabd_packet(self, connection):
+        reader = connection.return_value.__aenter__.return_value.reader
+        reader.readline = mock.AsyncMock(
+            return_value=b'{"type":"state","state":"recording"}\n'
+        )
+        self.assertEqual(
+            asyncio.run(NabWebLiveStatusView().read_state()), "recording"
+        )
+        reader.readline.return_value = b'{"type":"state","state":"unknown"}\n'
+        with self.assertRaises(ValueError):
+            asyncio.run(NabWebLiveStatusView().read_state())
 
 
 class TestRabbitIdentity(TestCase):

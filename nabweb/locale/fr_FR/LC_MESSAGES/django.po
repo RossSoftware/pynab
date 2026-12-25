@@ -16,6 +16,96 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
+msgid "Main navigation"
+msgstr "Navigation principale"
+
+msgid "System"
+msgstr "Système"
+
+msgid "Switch theme"
+msgstr "Changer de thème"
+
+msgid "Switch to light mode"
+msgstr "Passer en mode clair"
+
+msgid "Switch to dark mode"
+msgstr "Passer en mode sombre"
+
+msgid "Give your rabbit a name"
+msgstr "Donnez un nom à votre lapin"
+
+msgid "Warren coordinator"
+msgstr "Coordinateur de la garenne"
+
+msgid "Checking rabbit status…"
+msgstr "Vérification de l'état du lapin…"
+
+msgid "Ask it to do something"
+msgstr "Demandez-lui de faire quelque chose"
+
+msgid "Awake and ready"
+msgstr "Réveillé et prêt"
+
+msgid "Fast asleep"
+msgstr "Bien endormi"
+
+msgid "Performing"
+msgstr "En pleine activité"
+
+msgid "Listening to you"
+msgstr "À votre écoute"
+
+msgid "Busy"
+msgstr "Occupé"
+
+msgid "Can’t reach the rabbit"
+msgstr "Impossible de joindre le lapin"
+
+msgid "Next scheduled sleep: %(time)s."
+msgstr "Prochain coucher prévu : %(time)s."
+
+msgid "Next scheduled wake-up: %(time)s."
+msgstr "Prochain réveil prévu : %(time)s."
+
+msgid "Playing something right now."
+msgstr "Une animation est en cours."
+
+msgid "Let go of the head button when you have finished speaking."
+msgstr "Relâchez le bouton sur sa tête lorsque vous avez fini de parler."
+
+msgid "A service is using the rabbit."
+msgstr "Un service utilise le lapin."
+
+msgid "Could not reach nabd. Check System Information."
+msgstr "Impossible de joindre nabd. Consultez les informations système."
+
+msgid "Could not start the action. Please try again."
+msgstr "Impossible de lancer l'action. Veuillez réessayer."
+
+msgid "Action requested."
+msgstr "Action demandée."
+
+msgid "Today's weather"
+msgstr "Météo du jour"
+
+msgid "Tomorrow's weather"
+msgstr "Météo de demain"
+
+msgid "Air quality"
+msgstr "Qualité de l'air"
+
+msgid "Tai chi"
+msgstr "Tai-chi"
+
+msgid "Surprise me"
+msgstr "Surprends-moi"
+
+msgid "Language and Mastodon settings"
+msgstr "Réglages de langue et de Mastodon"
+
+msgid "Updates"
+msgstr "Mises à jour"
+
 msgid "Rabbit identity"
 msgstr "Identité du lapin"
 

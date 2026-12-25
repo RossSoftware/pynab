@@ -1,0 +1,33 @@
+{% load static i18n %}
+{% get_current_language as LANGUAGE_CODE %}
+<!DOCTYPE html>
+<html lang="{{ LANGUAGE_CODE }}" data-bs-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="{% static 'nabweb/favicon/favicon.ico' %}">
+  <link rel="stylesheet" href="{% static 'nabweb/redesign/vendor/bootstrap.min.css' %}">
+  <link rel="stylesheet" href="{% static 'nabweb/redesign/theme.css' %}">
+  <title>Nabaztag :: {% block subtitle %}{% endblock %}</title>
+  <script src="{% static 'nabweb/redesign/theme.js' %}"></script>
+</head>
+<body data-state="offline">
+{% static 'nabweb/redesign/icons.svg' as icons %}
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="/"><svg viewBox="66 14 168 338" aria-hidden="true"><path d="M96 136C96 86 101 16 114 16C127 16 130 76 130 136A17 17 0 0 1 96 136Z"/><path d="M204 136C204 86 199 16 186 16C173 16 170 76 170 136A17 17 0 0 0 204 136Z"/><path d="M150 125C178 125 201 134 205 162C208 187 213 206 219 227C225 250 231 285 230 318C229 342 190 350 150 350C110 350 71 342 70 318C69 285 75 250 81 227C87 206 92 187 95 162C99 134 122 125 150 125Z"/></svg>Nabaztag</a>
+    <nav class="tabs" aria-label="{% trans 'Main navigation' %}">
+      <a href="/" {% if request.path == '/' %}aria-current="page"{% endif %}><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><use href="{{ icons }}#i-house-door"></use></svg>{% trans "Home" %}</a>
+      <a href="/services/" {% if request.path == '/services/' %}aria-current="page"{% endif %}><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><use href="{{ icons }}#i-sliders"></use></svg>{% trans "Services" %}</a>
+      <a href="/rfid/" {% if request.path == '/rfid/' or request.path == '/nfc/' %}aria-current="page"{% endif %}><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><use href="{{ icons }}#i-tag"></use></svg>{% trans "NFC tags" %}</a>
+      <a href="/warren/" {% if request.path == '/warren/' %}aria-current="page"{% endif %}><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><use href="{{ icons }}#i-people"></use></svg>{% trans "Warren" %}</a>
+      <a href="/system-info/" {% if request.path == '/system-info/' %}aria-current="page"{% endif %}><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><use href="{{ icons }}#i-cpu"></use></svg>{% trans "System" %}<span class="badge rounded-pill" id="update-badge" hidden></span></a>
+    </nav>
+    <button class="btn btn-plain round" id="theme" type="button" aria-label="{% trans 'Switch theme' %}" data-light="{% trans 'Switch to light mode' %}" data-dark="{% trans 'Switch to dark mode' %}"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><use href="{{ icons }}#i-moon-stars"></use></svg></button>
+  </div>
+</header>
+<main class="page">{% block content %}{% endblock %}</main>
+<script src="{% static 'nabweb/redesign/base.js' %}" defer></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

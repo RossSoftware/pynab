@@ -23,6 +23,8 @@ from django.views.generic import TemplateView
 
 from .views import (
     NabWebHardwareTestView,
+    NabWebLegacyHomeView,
+    NabWebLiveStatusView,
     NabWebRfidCancelView,
     NabWebRfidReadView,
     NabWebRfidResetView,
@@ -44,6 +46,12 @@ from .views import (
 
 urlpatterns: List[Union[URLResolver, URLPattern]] = [
     path("", NabWebView.as_view()),
+    path("home/settings/", NabWebLegacyHomeView.as_view()),
+    path(
+        "home/status",
+        NabWebLiveStatusView.as_view(),
+        name="nabweb.home.status",
+    ),
     path("services/", NabWebServicesView.as_view()),
     path("warren/", NabWebWarrenView.as_view()),
     path("rfid/", NabWebRfidView.as_view()),
