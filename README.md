@@ -40,11 +40,15 @@ Pynab rabbits on the local network; clearing the name disables discovery.
 
 ### Warren
 
-On the **Warren** page, create a Warren on one rabbit and enter its code on
-the other named rabbits. The page lists discovered rabbits, even those outside
-the Warren. Each Warren elects a coordinator and queues background audio so
-that its rabbits normally take turns. For hourly chimes, one eligible rabbit
-is chosen at random. Rabbits outside a Warren continue to work independently.
+To set up a Warren, first give each rabbit a friendly name on **System
+Information**. On one rabbit, open the **Warren** page and select **Create
+Warren**. Copy the Warren code shown there, then enter it on the **Warren**
+page of each other rabbit and select **Join Warren**. The page lists
+discovered rabbits, even those outside the Warren.
+
+Each Warren elects a coordinator and queues background audio so that its
+rabbits normally take turns. For hourly chimes, one eligible rabbit is chosen
+at random. Rabbits outside a Warren continue to work independently.
 
 Discovery uses IPv4 UDP broadcast and requires the rabbits to be on the same
 local broadcast network; guest Wi-Fi or client isolation may prevent it.
