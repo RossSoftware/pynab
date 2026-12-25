@@ -65,8 +65,9 @@ playback even if the coordinator is still busy.
 
 Only scheduled chimes for the same actual minute are grouped, so rabbits with
 different local time zones announce independently if their hourly boundaries
-do not coincide. Rabbit clocks should be synchronized. Discovery and
-coordination have not yet been validated on physical rabbits.
+do not coincide. Rabbit clocks should be synchronized.
+
+Warren has been deployed on two physical rabbits and works well there.
 
 A rabbit running Bookworm receives new Pynab versions through the usual update process (the code works on both Debian versions), but its operating system stays on Bookworm. To move to Trixie, flash the new image: an in-place OS upgrade from Bookworm to Trixie is not supported.
 
