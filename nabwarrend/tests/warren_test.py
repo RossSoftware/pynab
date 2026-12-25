@@ -314,6 +314,49 @@ class PlaybackTest(unittest.IsolatedAsyncioTestCase):
         lease.close.assert_called_once()
         nabd.perform.assert_not_awaited()
 
+    async def test_queued_audio_returns_to_idle_before_coordination(self):
+        for play in (True, False):
+            with self.subTest(play=play):
+                nabd = Nabd.__new__(Nabd)
+                nabd.idle_cv = asyncio.Condition()
+                nabd.idle_queue = collections.deque()
+                nabd.state = State.IDLE
+                nabd.running = True
+                nabd.coordination_task = None
+                nabd.write_response_packet = mock.Mock()
+                nabd.perform = mock.AsyncMock()
+
+                async def set_state(state):
+                    nabd.state = state
+
+                async def coordinate(packet):
+                    return packet is first or play, None
+
+                nabd.set_state = set_state
+                nabd.coordinate_playback = coordinate
+                first = {
+                    "type": "message",
+                    "body": [{"audio": ["first.mp3"]}],
+                }
+                second = {
+                    "type": "message",
+                    "body": [{"audio": ["second.mp3"]}],
+                }
+                writer = mock.Mock()
+                nabd.idle_queue.append((second, writer))
+
+                async with nabd.idle_cv:
+                    await nabd.process_idle_item((first, writer))
+
+                self.assertEqual(nabd.state, State.IDLE)
+                self.assertFalse(nabd.idle_queue)
+                self.assertEqual(nabd.perform.await_count, 1 + int(play))
+                if not play:
+                    self.assertEqual(
+                        nabd.write_response_packet.call_args.args[1]["status"],
+                        "canceled",
+                    )
+
     async def test_expired_item_does_not_play_after_waiting(self):
         nabd = Nabd.__new__(Nabd)
         nabd.idle_cv = asyncio.Condition()

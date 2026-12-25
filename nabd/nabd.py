@@ -296,6 +296,8 @@ class Nabd:
                     lease = None
                     play = True
                     if Nabd.needs_coordination(packet):
+                        if self.state == State.PLAYING:
+                            await self.set_state(State.IDLE)
                         self.idle_cv.release()
                         self.coordination_item = item
                         self.coordination_action = None
