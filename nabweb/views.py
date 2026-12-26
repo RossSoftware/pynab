@@ -406,6 +406,7 @@ class NabWebRfidView(BaseView):
             else:
                 picture = tag_pictures.UNKNOWN_PICTURE
             info = karotz_info or picture_info
+            selected_picture_info = picture_info or karotz_info
             tags.append(
                 {
                     "uid": tag.uid,
@@ -413,9 +414,9 @@ class NabWebRfidView(BaseView):
                     "name": tag.name,
                     "picture": picture,
                     "picture_name": (
-                        picture_info[1]
-                        if picture_info
-                        else karotz_info[1] if karotz_info else ""
+                        selected_picture_info[1]
+                        if selected_picture_info
+                        else ""
                     ),
                     "description": info[1] if info else "",
                     "app": app_names.get(tag.app, tag.app),

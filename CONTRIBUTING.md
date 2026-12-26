@@ -153,31 +153,30 @@ messages, drivers and dependencies.
 These steps assume `origin` is `RossSoftware/pynab` and GitHub Actions is
 enabled for the repository.
 
-1. Commit the changes on `trixie` and push them:
+1. Complete all commits on `trixie` and push them:
    ```sh
    git push origin trixie
    ```
    Check that the tests pass before releasing.
 
-2. Fast-forward the fork's `release` branch to `trixie`:
+2. After all commits are complete and tests pass, fast-forward the fork's
+   `release` branch and create and push a new tag on the same commit. For
+   example, for version `v1.0.2+rs0.3.0`:
    ```sh
    git push origin trixie:release
+   git tag v1.0.2+rs0.3.0 trixie
+   git push origin v1.0.2+rs0.3.0
    ```
-   This immediately makes the new code available to rabbits tracking
-   `release`. GitHub may suggest a pull request to the parent repository;
+   Replace the example version with the new release version. Pushing
+   `release` immediately makes the new code available to rabbits tracking
+   that branch. GitHub may suggest a pull request to the parent repository;
    that is optional and is not part of this release process.
 
-3. Create and push a new version tag on the same commit, replacing `X.Y.Z`
-   with the fork's version:
-   ```sh
-   git tag v1.0.2+rsX.Y.Z trixie
-   git push origin v1.0.2+rsX.Y.Z
-   ```
    The tag starts the image build and creates a draft release. Keep `release`
    unchanged until the build finishes: the image setup clones that branch,
    not the tag. Branch pushes do not start image builds.
 
-4. Check the [image workflow](https://github.com/RossSoftware/pynab/actions/workflows/ross-pynab-images.yml).
+3. Check the [image workflow](https://github.com/RossSoftware/pynab/actions/workflows/ross-pynab-images.yml).
    To include a Zero W image, wait for the automatic build to finish, then
    manually run the workflow on the release tag before publishing the draft:
    ```sh
