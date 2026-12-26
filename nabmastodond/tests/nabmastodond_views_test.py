@@ -35,12 +35,13 @@ def mock_mastodon():
 class TestView(TestCase):
     def setUp(self):
         Config.load()
+        signal = mock.patch("nabmastodond.views.NabMastodond.signal_daemon")
+        signal.start()
+        self.addCleanup(signal.stop)
 
     def test_oauth_callback_returns_to_mastodon_settings(self):
         response = self.client.get("/nabmastodond/oauthcb")
-        self.assertEqual(
-            response["Location"], "/home/settings/#nabmastodond-settings"
-        )
+        self.assertEqual(response["Location"], "/services/?service=mastodon")
 
     def test_get_settings(self):
         c = Client()

@@ -2,6 +2,7 @@ import asyncio
 import datetime
 import json
 import os
+import subprocess
 import tempfile
 import threading
 import time
@@ -11,7 +12,11 @@ from django.http import JsonResponse
 from django.test import Client, SimpleTestCase, TestCase
 
 from nabclockd.models import Config as ClockConfig
+from nabclockd.views import SettingsView as ClockSettingsView
 from nabcommon import nabservice
+from nabd.i18n import Config as LocaleConfig
+from nabmastodond.models import Config as MastodonConfig
+from nabtaichid.models import Config as TaichiConfig
 from nabweatherd.models import Config as WeatherConfig
 from nabweb.models import RabbitConfig, Tag
 from nabweb.views import (
@@ -92,6 +97,124 @@ class TestView(TestCase):
         self.assertFalse("nabmastodond" in response.context["services"])
         self.assertTrue("current_locale" in response.context)
         self.assertEqual(response.context["current_locale"], "fr_FR")
+
+
+class TestServicesRedesign(TestCase):
+    def setUp(self):
+        locale = LocaleConfig.load()
+        locale.locale = "en_US"
+        locale.save()
+        tz = mock.patch(
+            "nabweb.services.ClockSettingsView.get_system_tz",
+            return_value="Europe/Paris",
+        )
+        tz.start()
+        self.addCleanup(tz.stop)
+
+    def test_service_panels_and_tag_links_render(self):
+        panels = {
+            "clock": "wakeup_time_monday",
+            "weather": "weather_frequency",
+            "air": "visual_airquality",
+            "taichi": "taichi_frequency",
+            "surprise": "surprise_frequency",
+            "8ball": 'name="enabled"',
+            "ifttt": 'name="ifttt_key"',
+            "mastodon": 'id="mastodon-connect"',
+            "books": "/rfid/?app=nabbookd",
+            "radio": "/rfid/?app=nabradio",
+            "webhook": "/rfid/?app=nabwebhook",
+            "location": 'id="location-search"',
+            "timezone": 'name="timezone"',
+        }
+        for service, expected in panels.items():
+            with self.subTest(service=service):
+                response = self.client.get("/services/", {"service": service})
+                self.assertContains(response, expected)
+                self.assertEqual(response.context["selected"], service)
+        self.assertTemplateUsed(
+            self.client.get("/services/legacy/"),
+            "nabweb/services/legacy.html",
+        )
+
+    def test_values_preserved_and_fahrenheit_disabled_in_french(self):
+        config = TaichiConfig.load()
+        config.taichi_frequency = 30
+        config.save()
+        response = self.client.get("/services/", {"service": "taichi"})
+        self.assertContains(
+            response, '<option value="30" selected>30</option>'
+        )
+        locale = LocaleConfig.load()
+        locale.locale = "fr_FR"
+        locale.save()
+        response = self.client.get("/services/", {"service": "weather"})
+        self.assertContains(response, '<option value="2" disabled>')
+        self.assertContains(
+            response, WeatherConfig.load().location_user_friendly
+        )
+
+    def test_mastodon_pairing_states_render_escaped_handles(self):
+        config = MastodonConfig.load()
+        config.access_token = "test-token"
+        config.username = "rabbit"
+        config.spouse_handle = "<rabbit>@example.test"
+        for state, control in (
+            (None, 'id="mastodon-propose"'),
+            ("proposed", 'data-wedding="delete"'),
+            ("waiting_approval", 'data-wedding="accept"'),
+            ("married", 'data-wedding="delete"'),
+        ):
+            with self.subTest(state=state):
+                config.spouse_pairing_state = state
+                config.save()
+                response = self.client.get(
+                    "/services/", {"service": "mastodon"}
+                )
+                self.assertContains(response, control)
+                self.assertNotContains(response, "<rabbit>@example.test")
+
+    @mock.patch("nab8balld.views.Nab8Balld.signal_daemon")
+    def test_service_form_posts_with_csrf(self, signal):
+        client = Client(enforce_csrf_checks=True)
+        response = client.get("/services/", {"service": "8ball"})
+        token = response.cookies["csrftoken"].value
+        response = client.post(
+            "/nab8balld/settings",
+            {"enabled": "false"},
+            HTTP_X_CSRFTOKEN=token,
+        )
+        self.assertEqual(response.status_code, 200)
+        from nab8balld.models import Config as EightBallConfig
+
+        self.assertFalse(EightBallConfig.load().enabled)
+        signal.assert_called_once()
+
+    @mock.patch("nabclockd.views.subprocess.run")
+    @mock.patch.object(ClockSettingsView, "get_system_tz", return_value="UTC")
+    def test_timezone_failure_is_not_reported_as_success(self, timezone, run):
+        run.side_effect = subprocess.CalledProcessError(1, "ln")
+        with mock.patch("builtins.open", mock.mock_open()) as opened:
+            with self.assertRaises(subprocess.CalledProcessError):
+                ClockSettingsView().set_system_tz("Europe/Paris")
+        opened.assert_not_called()
+
+    @mock.patch("nabclockd.views.NabClockd.signal_daemon")
+    @mock.patch.object(ClockSettingsView, "set_system_tz")
+    def test_timezone_post_reports_failures(self, set_timezone, signal):
+        response = self.client.post(
+            "/nabclockd/settings", {"timezone": "not/a-timezone"}
+        )
+        self.assertEqual(response.status_code, 400)
+        set_timezone.assert_not_called()
+        set_timezone.side_effect = OSError("permission denied")
+        with self.assertLogs(level="ERROR"):
+            response = self.client.post(
+                "/nabclockd/settings", {"timezone": "Europe/Paris"}
+            )
+        self.assertEqual(response.status_code, 500)
+        self.assertEqual(response.json()["status"], "error")
+        signal.assert_not_called()
 
 
 class TestHomeStatus(TestCase):

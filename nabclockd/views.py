@@ -1,7 +1,9 @@
-import os
+import logging
+import subprocess
 
 from django.http import JsonResponse
 from django.shortcuts import render
+from django.utils.translation import gettext as _
 from django.views.generic import TemplateView
 from pytz import common_timezones
 
@@ -56,8 +58,22 @@ class SettingsView(TemplateView):
                 setattr(config, "sleep_min_" + dayName, min)
         if "timezone" in request.POST:
             selected_tz = request.POST["timezone"]
-            if selected_tz in common_timezones:
+            if selected_tz not in common_timezones:
+                return JsonResponse(
+                    {"status": "error", "message": _("Invalid time zone.")},
+                    status=400,
+                )
+            try:
                 self.set_system_tz(selected_tz)
+            except (OSError, subprocess.CalledProcessError):
+                logging.exception("Could not change system time zone")
+                return JsonResponse(
+                    {
+                        "status": "error",
+                        "message": _("Could not change the time zone."),
+                    },
+                    status=500,
+                )
         if "play_wakeup_sleep_sounds" in request.POST:
             config.play_wakeup_sleep_sounds = (
                 request.POST["play_wakeup_sleep_sounds"] == "true"
@@ -81,11 +97,17 @@ class SettingsView(TemplateView):
 
     def set_system_tz(self, tz):
         if tz != self.get_system_tz():
+            subprocess.run(
+                [
+                    "/bin/ln",
+                    "-fs",
+                    f"/usr/share/zoneinfo/{tz}",
+                    "/etc/localtime",
+                ],
+                check=True,
+            )
             with open("/etc/timezone", "w") as w:
                 w.write("%s\n" % tz)
-                os.system(
-                    f"/bin/ln -fs /usr/share/zoneinfo/{tz} /etc/localtime"
-                )
 
 
 class RFIDDataView(TemplateView):

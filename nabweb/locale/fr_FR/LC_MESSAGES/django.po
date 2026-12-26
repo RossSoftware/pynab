@@ -16,6 +16,258 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
+msgid "All services"
+msgstr "Tous les services"
+
+msgid "Every day"
+msgstr "Tous les jours"
+
+msgid "For fun"
+msgstr "Pour s'amuser"
+
+msgid "Connections"
+msgstr "Connexions"
+
+msgid "Set up on a tag"
+msgstr "À configurer sur un tag"
+
+msgid "Uses NFC tags"
+msgstr "Utilise des tags NFC"
+
+msgid "Different times each day"
+msgstr "Horaires différents chaque jour"
+
+msgid "Not connected"
+msgstr "Non connecté"
+
+msgid "Key saved"
+msgstr "Clé enregistrée"
+
+msgid "No key yet"
+msgstr "Aucune clé enregistrée"
+
+msgid "On"
+msgstr "Activé"
+
+msgid "Off"
+msgstr "Désactivé"
+
+msgid "Unit"
+msgstr "Unité"
+
+msgid "Fahrenheit"
+msgstr "Fahrenheit"
+
+msgid "Light animation"
+msgstr "Animation lumineuse"
+
+msgid "Current forecast"
+msgstr "Prévisions actuelles"
+
+msgid "Spoken forecast"
+msgstr "Prévisions vocales"
+
+msgid "At wake-up and bedtime"
+msgstr "Au réveil et au coucher"
+
+msgid "Always on"
+msgstr "Toujours allumée"
+
+msgid "Alerts only"
+msgstr "Alertes uniquement"
+
+msgid "How often"
+msgstr "Fréquence"
+
+msgid "Somewhat"
+msgstr "Un peu"
+
+msgid "A lot"
+msgstr "Beaucoup"
+
+msgid "Like crazy"
+msgstr "À la folie"
+
+msgid "Monday"
+msgstr "Lundi"
+
+msgid "Tuesday"
+msgstr "Mardi"
+
+msgid "Wednesday"
+msgstr "Mercredi"
+
+msgid "Thursday"
+msgstr "Jeudi"
+
+msgid "Friday"
+msgstr "Vendredi"
+
+msgid "Saturday"
+msgstr "Samedi"
+
+msgid "Sunday"
+msgstr "Dimanche"
+
+msgid "Settings saved."
+msgstr "Paramètres enregistrés."
+
+msgid "Other service settings"
+msgstr "Autres paramètres des services"
+
+msgid "When your rabbit is awake, and whether it announces the time."
+msgstr "Les heures de réveil et de coucher de votre lapin et l'annonce de l'heure."
+
+msgid "Awake hours"
+msgstr "Heures de réveil"
+
+msgid "Schedule type"
+msgstr "Type d'horaire"
+
+msgid "Same every day"
+msgstr "Tous les jours pareil"
+
+msgid "Set each day"
+msgstr "Chaque jour séparément"
+
+msgid "wakes up"
+msgstr "réveil"
+
+msgid "goes to sleep"
+msgstr "coucher"
+
+msgid "to"
+msgstr "à"
+
+msgid "Use Monday's times every day"
+msgstr "Utiliser les horaires du lundi tous les jours"
+
+msgid "Chime every hour"
+msgstr "Annoncer chaque heure"
+
+msgid "Only while it's awake"
+msgstr "Seulement lorsqu'il est réveillé"
+
+msgid "Play a sound at wake-up and bedtime"
+msgstr "Jouer un son au réveil et au coucher"
+
+msgid "Speaks the forecast and shows it with lights."
+msgstr "Annonce les prévisions et les affiche avec des lumières."
+
+msgid "Shows the air quality with lights, using the nearest measuring station."
+msgstr "Affiche la qualité de l'air avec les lumières, selon la station de mesure la plus proche."
+
+msgid "Moves its ears slowly, now and then."
+msgstr "Bouge lentement ses oreilles de temps en temps."
+
+msgid "Says something unexpected."
+msgstr "Dit quelque chose d'inattendu."
+
+msgid "Measuring station"
+msgstr "Station de mesure"
+
+msgid "Think of a question, then ask your rabbit."
+msgstr "Pensez à une question, puis posez-la à votre lapin."
+
+msgid "Answer questions"
+msgstr "Répondre aux questions"
+
+msgid "Triggers your IFTTT applets when the rabbit sees a tag."
+msgstr "Déclenche vos applets IFTTT lorsque le lapin voit un tag."
+
+msgid "Webhooks key"
+msgstr "Clé Webhooks"
+
+msgid "Used by Weather and Air quality."
+msgstr "Utilisé par Météo et Qualité de l'air."
+
+msgid "Current location"
+msgstr "Lieu actuel"
+
+msgid "City or postcode"
+msgstr "Ville ou code postal"
+
+msgid "Search"
+msgstr "Rechercher"
+
+msgid "Matching places"
+msgstr "Lieux trouvés"
+
+msgid "Choose a place"
+msgstr "Choisir un lieu"
+
+msgid "Used by Clock for chimes and awake hours."
+msgstr "Utilisé par l'horloge pour les annonces et les horaires de réveil."
+
+msgid "Reads a book aloud when you show its tag."
+msgstr "Lit un livre à voix haute lorsque vous lui présentez son tag."
+
+msgid "Plays a radio stream when you show its tag."
+msgstr "Diffuse une radio lorsque vous lui présentez son tag."
+
+msgid "Calls a web address when you show its tag."
+msgstr "Appelle une adresse web lorsque vous lui présentez son tag."
+
+msgid "Choose what it does when you set up a tag."
+msgstr "Choisissez son action en configurant un tag."
+
+msgid "Set up a tag"
+msgstr "Configurer un tag"
+
+msgid "Could not save settings. Please try again."
+msgstr "Impossible d'enregistrer les paramètres. Réessayez."
+
+msgid "Could not search for places. Please try again."
+msgstr "Impossible de rechercher des lieux. Réessayez."
+
+msgid "No places found."
+msgstr "Aucun lieu trouvé."
+
+msgid "Shared setting"
+msgstr "Paramètre partagé"
+
+msgid "Change"
+msgstr "Modifier"
+
+msgid "Unsaved changes"
+msgstr "Modifications non enregistrées"
+
+msgid "Discard"
+msgstr "Annuler"
+
+msgid "Pairs your rabbit's ears with a friend's rabbit."
+msgstr "Associe les oreilles de votre lapin à celles du lapin d'un ami."
+
+msgid "Could not update Mastodon. Please try again."
+msgstr "Impossible de mettre à jour Mastodon. Réessayez."
+
+msgid "You can propose another Nabaztag registered on Mastodon."
+msgstr "Vous pouvez faire une demande à un autre Nabaztag inscrit sur Mastodon."
+
+msgid "You sent a proposal to {{ spouse }}. They have yet to accept it."
+msgstr "Vous avez fait une demande à {{ spouse }}, qui ne l'a pas encore acceptée."
+
+msgid "Cancel this proposal?"
+msgstr "Annuler cette demande ?"
+
+msgid "You received a proposal from {{ spouse }}. Do you want to accept it?"
+msgstr "Vous avez reçu une demande de {{ spouse }}. Voulez-vous l'accepter ?"
+
+msgid "This Nabaztag is married to {{ spouse }}."
+msgstr "Ce Nabaztag est marié à {{ spouse }}."
+
+msgid "Divorce from this rabbit?"
+msgstr "Divorcer de ce lapin ?"
+
+msgid "Create a Mastodon account for your rabbit, then connect it here."
+msgstr "Créez un compte Mastodon pour votre lapin, puis connectez-le ici."
+
+msgid "Invalid time zone."
+msgstr "Fuseau horaire invalide."
+
+msgid "Could not change the time zone."
+msgstr "Impossible de modifier le fuseau horaire."
+
 msgid "Name your rabbit first"
 msgstr "Donnez d'abord un nom à votre lapin"
 

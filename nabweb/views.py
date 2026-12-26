@@ -290,6 +290,19 @@ class NabWebServicesView(BaseView):
     def get_context(self):
         context = super().get_context()
         context["services"] = BaseView.get_services("services")
+        from .services import service_context
+
+        context.update(service_context(self.request))
+        return context
+
+
+class NabWebLegacyServicesView(NabWebServicesView):
+    def template_name(self):
+        return "nabweb/services/legacy.html"
+
+    def get_context(self):
+        context = BaseView.get_context(self)
+        context["services"] = BaseView.get_services("services")
         return context
 
 

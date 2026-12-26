@@ -1,0 +1,31 @@
+{% load i18n %}
+<header><h2>{% trans "Mastodon" %}</h2><p>{% trans "Pairs your rabbit's ears with a friend's rabbit." %}</p></header>
+<div id="mastodon-settings" data-error="{% trans 'Could not update Mastodon. Please try again.' %}" data-connected="{% if mastodon.access_token %}true{% else %}false{% endif %}" data-spouse="{{ mastodon.spouse_handle|default_if_none:'' }}">
+  <div class="row-set stack"><p class="error" id="mastodon-error" role="alert" hidden></p>
+  {% if mastodon.access_token %}
+    {% if mastodon.username %}
+      <p class="label">{{ mastodon.display_name|default:mastodon.username }}</p>
+      <p>@{{ mastodon.username }}@{{ mastodon.instance }}</p>
+      {% if not mastodon.spouse_pairing_state %}
+        <p>{% trans "You can propose another Nabaztag registered on Mastodon." %}</p>
+        <form id="mastodon-propose">{% csrf_token %}<label for="spouse">{% trans "Friend address" %}</label><div class="input-group mt-2"><input class="form-control" id="spouse" name="spouse" type="text" required pattern="@?[^@]+@[^@]+" placeholder="{% trans 'e.g. name@instance.tld' %}"><button class="btn btn-primary">{% trans "Propose" %}</button></div></form>
+      {% elif mastodon.spouse_pairing_state == "proposed" %}
+        <p>{% blocktrans with spouse=mastodon.spouse_handle %}You sent a proposal to {{ spouse }}. They have yet to accept it.{% endblocktrans %}</p>
+        <button type="button" class="btn btn-plain" data-wedding="delete" data-confirm="{% trans 'Cancel this proposal?' %}">{% trans "Cancel proposal" %}</button>
+      {% elif mastodon.spouse_pairing_state == "waiting_approval" %}
+        <p>{% blocktrans with spouse=mastodon.spouse_handle %}You received a proposal from {{ spouse }}. Do you want to accept it?{% endblocktrans %}</p>
+        <div class="buttons"><button type="button" class="btn btn-primary" data-wedding="accept">{% trans "Accept" %}</button><button type="button" class="btn btn-plain" data-wedding="reject">{% trans "Reject" %}</button></div>
+      {% elif mastodon.spouse_pairing_state == "married" %}
+        <p>{% blocktrans with spouse=mastodon.spouse_handle %}This Nabaztag is married to {{ spouse }}.{% endblocktrans %}</p>
+        <button type="button" class="btn btn-plain" data-wedding="delete" data-confirm="{% trans 'Divorce from this rabbit?' %}">{% trans "Divorce" %}</button>
+      {% endif %}
+    {% else %}
+      <p>{% trans "Fetching account data..." %}</p>
+    {% endif %}
+    <form id="mastodon-disconnect" class="mt-4">{% csrf_token %}<button type="submit" class="btn btn-danger" data-confirm="{% trans 'Disconnect from Mastodon?' %}">{% trans "Disconnect" context "button" %}</button></form>
+  {% else %}
+    <p>{% trans "Create a Mastodon account for your rabbit, then connect it here." %}</p>
+    <form id="mastodon-connect">{% csrf_token %}<label for="instance">{% trans "Mastodon instance" %}</label><div class="input-group mt-2"><input class="form-control" id="instance" name="instance" type="text" required value="{{ mastodon.instance }}" placeholder="mastodon.social"><button class="btn btn-primary">{% trans "Connect" context "button" %}</button></div></form>
+  {% endif %}
+  </div>
+</div>

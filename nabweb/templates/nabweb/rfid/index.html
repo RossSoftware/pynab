@@ -369,7 +369,13 @@
               showPicture(unknownPicture);
             }
             $(".rfid-application-data").empty();
-            if (rfidEvent.app) {
+            var requestedApp = new URLSearchParams(window.location.search).get("app");
+            var availableApp = Array.from(document.querySelectorAll("#rfidApplication option"))
+              .some(function(option) { return option.value === requestedApp; });
+            if (requestedApp && availableApp && requestedApp !== rfidEvent.app) {
+              $("#rfidApplication").val(requestedApp);
+              getRFIDDataForm("", rfidEvent.uid);
+            } else if (rfidEvent.app) {
               $("#rfidApplication").val(rfidEvent.app);
               getRFIDDataForm(rfidEvent.data, rfidEvent.uid);
             } else {

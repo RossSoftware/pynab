@@ -1,0 +1,2 @@
+{% load i18n %}
+<div class="row-set"><div><span class="label">{{ label }}</span><span class="hint">{% trans "Shared setting" %}</span></div><div class="place"><span>{{ value|default:"—" }}</span><a href="?service={{ target }}">{% trans "Change" %}</a></div></div>

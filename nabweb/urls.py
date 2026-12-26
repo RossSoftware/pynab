@@ -24,6 +24,7 @@ from django.views.generic import TemplateView
 from .views import (
     NabWebHardwareTestView,
     NabWebLegacyHomeView,
+    NabWebLegacyServicesView,
     NabWebLiveStatusView,
     NabWebRfidCancelView,
     NabWebRfidReadView,
@@ -53,6 +54,7 @@ urlpatterns: List[Union[URLResolver, URLPattern]] = [
         name="nabweb.home.status",
     ),
     path("services/", NabWebServicesView.as_view()),
+    path("services/legacy/", NabWebLegacyServicesView.as_view()),
     path("warren/", NabWebWarrenView.as_view()),
     path("rfid/", NabWebRfidView.as_view()),
     # Same page: the NFC menu entry, for links from other tools.

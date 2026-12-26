@@ -1,24 +1,103 @@
-{% extends 'nabweb/_base.html' %}
-{% load i18n %}
+{% extends 'nabweb/_redesign_base.html' %}
+{% load static i18n %}
 {% block subtitle %}{% trans "Services" %}{% endblock %}
+{% block body_state %}idle{% endblock %}
 {% block content %}
-  {% for service in services %}
-    {% if forloop.counter0|divisibleby:2 %}
-    <div class="row">
-    {% endif %}
-      <div class="settings col-md-6 mb-3" data-url="/{{ service }}/settings"></div>
-    {% if not forloop.counter0|divisibleby:2 or forloop.last %}
-    </div>
-    {% endif %}
-  {% endfor %}
-  <script type="text/javascript">
-    $(function() {
-      $("div.settings").each(function(index, element) {
-        var url = $(element).data('url');
-        $.get(url, function(data) {
-          $(element).html(data);
-        });
-      });
-    });
-  </script>
+{% static 'nabweb/redesign/icons.svg' as icons %}
+<h1 class="mb-4">{% trans "Services" %}</h1>
+<div id="service-message" class="alert alert-success" role="status" hidden>{% trans "Settings saved." %}</div>
+<div class="split" data-open="{% if service_open %}true{% else %}false{% endif %}">
+  <nav class="list" aria-label="{% trans 'All services' %}">
+    {% for group in service_groups %}
+    <h2 class="group-name">{{ group.name }}</h2>
+    {% for service in group.items %}
+    <a class="service" href="?service={{ service.id }}" style="--c:var(--{{ service.color }})"{% if selected == service.id %} aria-current="page"{% endif %}>
+      <svg class="icon" aria-hidden="true"><use href="{{ icons }}#i-{{ service.icon }}"></use></svg>
+      <div><strong>{{ service.name }}</strong><small>{{ service.summary }}</small></div>
+      <svg class="icon chev" aria-hidden="true"><use href="{{ icons }}#i-chevron-right"></use></svg>
+    </a>
+    {% endfor %}
+    {% endfor %}
+    <p class="mt-3"><a href="/services/legacy/">{% trans "Other service settings" %}</a></p>
+  </nav>
+  <div>
+    <a class="back" href="/services/">{% trans "All services" %}</a>
+    <section class="sheet">
+      {% if selected == "clock" %}
+      <header><h2>{% trans "Clock" %}</h2><p>{% trans "When your rabbit is awake, and whether it announces the time." %}</p></header>
+      <form action="/nabclockd/settings" method="post" data-service-form>
+        {% csrf_token %}
+        <div class="row-set stack">
+          <p class="label mb-2">{% trans "Awake hours" %}</p>
+          <div class="pick" role="group" aria-label="{% trans 'Schedule type' %}">
+            <input class="visually-hidden" type="radio" name="settings_per_day" id="same-day" value="false"{% if not clock.settings_per_day %} checked{% endif %}><label for="same-day">{% trans "Same every day" %}</label>
+            <input class="visually-hidden" type="radio" name="settings_per_day" id="per-day" value="true"{% if clock.settings_per_day %} checked{% endif %}><label for="per-day">{% trans "Set each day" %}</label>
+          </div>
+          {% for day in clock_days %}
+          <div class="day" data-schedule="{% if day.suffix %}per-day{% else %}same-day{% endif %}"{% if day.suffix and not clock.settings_per_day or not day.suffix and clock.settings_per_day %} hidden{% endif %}>
+            <span class="day-name">{{ day.label }}</span><div class="bar" aria-hidden="true"></div>
+            <div class="day-times"><input class="form-control" type="time" name="wakeup_time{{ day.suffix }}" value="{{ day.wake }}" required aria-label="{{ day.label }}: {% trans 'wakes up' %}"><span class="quiet">{% trans "to" %}</span><input class="form-control" type="time" name="sleep_time{{ day.suffix }}" value="{{ day.sleep }}" required aria-label="{{ day.label }}: {% trans 'goes to sleep' %}"></div>
+          </div>
+          {% endfor %}
+          <button type="button" class="btn btn-plain btn-sm mt-3" id="copy-monday"{% if not clock.settings_per_day %} hidden{% endif %}>{% trans "Use Monday's times every day" %}</button>
+        </div>
+        <div class="row-set"><label for="chime">{% trans "Chime every hour" %}<span class="hint">{% trans "Only while it's awake" %}</span></label><div class="form-check form-switch"><input class="form-check-input" role="switch" type="checkbox" id="chime" name="chime_hour"{% if clock.chime_hour %} checked{% endif %}></div></div>
+        <div class="row-set"><label for="sounds">{% trans "Play a sound at wake-up and bedtime" %}</label><div class="form-check form-switch"><input class="form-check-input" role="switch" type="checkbox" id="sounds" name="play_wakeup_sleep_sounds"{% if clock.play_wakeup_sleep_sounds %} checked{% endif %}></div></div>
+        {% trans "Time zone" as timezone_label %}
+        {% include 'nabweb/services/shared.html' with label=timezone_label value=timezone target="timezone" %}
+        {% include 'nabweb/services/savebar.html' %}
+      </form>
+      {% elif selected == "weather" or selected == "air" or selected == "taichi" or selected == "surprise" %}
+      <header><h2>{{ selected_service.name }}</h2>
+        <p>{% if selected == "weather" %}{% trans "Speaks the forecast and shows it with lights." %}{% elif selected == "air" %}{% trans "Shows the air quality with lights, using the nearest measuring station." %}{% elif selected == "taichi" %}{% trans "Moves its ears slowly, now and then." %}{% else %}{% trans "Says something unexpected." %}{% endif %}</p>
+      </header>
+      <form action="/{% if selected == 'weather' %}nabweatherd{% elif selected == 'air' %}nabairqualityd{% elif selected == 'taichi' %}nabtaichid{% else %}nabsurprised{% endif %}/settings" method="post" data-service-form>
+        {% csrf_token %}
+        {% for field in service_fields %}
+        <div class="row-set"><label for="id_{{ field.name }}">{{ field.label }}</label><select class="form-select" name="{{ field.name }}" id="id_{{ field.name }}">{% for option in field.options %}<option value="{{ option.value }}"{% if option.selected %} selected{% endif %}{% if option.disabled %} disabled{% endif %}>{{ option.label }}</option>{% endfor %}</select></div>
+        {% endfor %}
+        {% if selected == "air" and air.localisation %}<div class="row-set"><span class="label">{% trans "Measuring station" %}</span><span>{{ air.localisation }}</span></div>{% endif %}
+        {% if selected == "weather" or selected == "air" %}
+          {% trans "Location" as location_label %}
+          {% include 'nabweb/services/shared.html' with label=location_label value=weather.location_user_friendly target="location" %}
+        {% endif %}
+        {% include 'nabweb/services/savebar.html' %}
+      </form>
+      {% elif selected == "8ball" %}
+      <header><h2>{% trans "Magic 8 Ball" %}</h2><p>{% trans "Think of a question, then ask your rabbit." %}</p></header>
+      <form action="/nab8balld/settings" method="post" data-service-form>{% csrf_token %}
+        <div class="row-set"><label for="enabled">{% trans "Answer questions" %}</label><div class="form-check form-switch"><input class="form-check-input" role="switch" type="checkbox" id="enabled" name="enabled"{% if eightball.enabled %} checked{% endif %}></div></div>
+        {% include 'nabweb/services/savebar.html' %}
+      </form>
+      {% elif selected == "ifttt" %}
+      <header><h2>{% trans "If This Then That" %}</h2><p>{% trans "Triggers your IFTTT applets when the rabbit sees a tag." %}</p></header>
+      <form action="/nabiftttd/settings" method="post" data-service-form>{% csrf_token %}
+        <div class="row-set"><label for="ifttt-key">{% trans "Webhooks key" %}</label><input class="form-control" id="ifttt-key" name="ifttt_key" value="{{ ifttt.ifttt_key|default_if_none:'' }}" autocomplete="off"></div>
+        {% include 'nabweb/services/savebar.html' %}
+      </form>
+      {% elif selected == "location" %}
+      <header><h2>{% trans "Location" %}</h2><p>{% trans "Used by Weather and Air quality." %}</p></header>
+      <div class="row-set"><span class="label">{% trans "Current location" %}</span><span>{{ weather.location_user_friendly }}</span></div>
+      <form action="/nabweatherd/settings" method="post" data-service-form id="location-form">{% csrf_token %}
+        <div class="row-set stack"><label for="location-search">{% trans "City or postcode" %}</label><div class="input-group mt-2"><input class="form-control" id="location-search" autocomplete="off"><button type="button" class="btn btn-plain" id="location-search-button">{% trans "Search" %}</button></div><p class="error" id="location-error" role="alert" hidden></p></div>
+        <div class="row-set" id="location-results" hidden><label for="location-choice">{% trans "Matching places" %}</label><select class="form-select" name="location" id="location-choice"><option value="">{% trans "Choose a place" %}</option></select></div>
+        {% include 'nabweb/services/savebar.html' %}
+      </form>
+      {% elif selected == "timezone" %}
+      <header><h2>{% trans "Time zone" %}</h2><p>{% trans "Used by Clock for chimes and awake hours." %}</p></header>
+      <form action="/nabclockd/settings" method="post" data-service-form>{% csrf_token %}
+        <div class="row-set"><label for="timezone">{% trans "Time zone" %}</label><select class="form-select" id="timezone" name="timezone">{% if timezone not in timezones %}<option value="{{ timezone }}" selected disabled>{{ timezone }}</option>{% endif %}{% for zone in timezones %}<option value="{{ zone }}"{% if zone == timezone %} selected{% endif %}>{{ zone }}</option>{% endfor %}</select></div>
+        {% include 'nabweb/services/savebar.html' %}
+      </form>
+      {% elif selected == "mastodon" %}
+        {% include 'nabweb/services/mastodon.html' %}
+      {% else %}
+      <header><h2>{{ selected_service.name }}</h2><p>{% if selected == "books" %}{% trans "Reads a book aloud when you show its tag." %}{% elif selected == "radio" %}{% trans "Plays a radio stream when you show its tag." %}{% else %}{% trans "Calls a web address when you show its tag." %}{% endif %}</p></header>
+      <div class="row-set"><span>{% trans "Choose what it does when you set up a tag." %}</span><a class="btn btn-primary" href="/rfid/?app={% if selected == 'books' %}nabbookd{% elif selected == 'radio' %}nabradio{% else %}nabwebhook{% endif %}">{% trans "Set up a tag" %}</a></div>
+      {% endif %}
+    </section>
+  </div>
+</div>
+<div id="service-errors" data-failed="{% trans 'Could not save settings. Please try again.' %}" data-search-failed="{% trans 'Could not search for places. Please try again.' %}" data-no-results="{% trans 'No places found.' %}" data-choose="{% trans 'Choose a place' %}"></div>
 {% endblock %}
+{% block scripts %}<script src="{% static 'nabweb/redesign/services.js' %}" defer></script>{% endblock %}
