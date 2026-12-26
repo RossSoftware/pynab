@@ -48,12 +48,13 @@ class TestView(TestCase):
         self.assertTrue("nabmastodond" in response.context["services"])
         self.assertTrue("current_locale" in response.context)
         self.assertEqual(response.context["current_locale"], "fr_FR")
+        for url in ("/home/settings/", "/upgrade/", "/help/"):
+            self.assertNotContains(response, f'href="{url}"')
 
     def test_legacy_home_keeps_settings_accessible(self):
         response = self.client.get("/home/settings/")
         self.assertTemplateUsed(response, "nabweb/legacy-home.html")
         self.assertContains(response, "/home/settings/")
-        self.assertContains(self.client.get("/"), "/home/settings/")
 
     def test_post_home_empty(self):
         c = Client()
@@ -144,6 +145,7 @@ class TestServicesRedesign(TestCase):
                 response = self.client.get("/services/", {"service": service})
                 self.assertContains(response, expected)
                 self.assertEqual(response.context["selected"], service)
+                self.assertNotContains(response, 'href="/services/legacy/"')
         self.assertTemplateUsed(
             self.client.get("/services/legacy/"),
             "nabweb/services/legacy.html",
@@ -155,8 +157,9 @@ class TestServicesRedesign(TestCase):
         config.save()
         response = self.client.get("/services/", {"service": "taichi"})
         self.assertContains(
-            response, '<option value="30" selected>30</option>'
+            response, '<option value="30" selected>Rarely</option>'
         )
+        self.assertEqual(TaichiConfig.load().taichi_frequency, 30)
         locale = LocaleConfig.load()
         locale.locale = "fr_FR"
         locale.save()
@@ -422,9 +425,79 @@ class TestRabbitIdentity(TestCase):
         self.assertIsNone(response.context["settings_message"])
 
 
+class TestWifiNetwork(SimpleTestCase):
+    @mock.patch("nabweb.views.os.popen")
+    @mock.patch("nabweb.views.subprocess.run")
+    def test_os_info_reads_active_ssid(self, run, popen):
+        run.return_value.stdout = "no:Other network\nyes:Rabbit: Wi-Fi\\5G\n"
+        popen.return_value.read.return_value = ""
+        self.assertEqual(
+            NabWebSytemInfoView().get_os_info()["network"],
+            "Rabbit: Wi-Fi\\5G",
+        )
+        run.assert_called_once_with(
+            [
+                "nmcli",
+                "--terse",
+                "--escape",
+                "no",
+                "--fields",
+                "ACTIVE,SSID",
+                "device",
+                "wifi",
+                "list",
+                "--rescan",
+                "no",
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=5,
+            env={**os.environ, "LC_ALL": "C"},
+        )
+
+    @mock.patch("nabweb.views.subprocess.run")
+    def test_disconnected_wifi(self, run):
+        for output in ("", "no:Other network\n"):
+            with self.subTest(output=output):
+                run.return_value.stdout = output
+                self.assertEqual(NabWebSytemInfoView().get_wifi_network(), "")
+
+    @mock.patch("nabweb.views.subprocess.run")
+    def test_command_failures_are_logged(self, run):
+        for error in (
+            FileNotFoundError("nmcli"),
+            subprocess.CalledProcessError(1, "nmcli"),
+            subprocess.TimeoutExpired("nmcli", 5),
+        ):
+            with self.subTest(error=error):
+                run.side_effect = error
+                with self.assertLogs(level="ERROR"):
+                    self.assertEqual(
+                        NabWebSytemInfoView().get_wifi_network(), ""
+                    )
+
+
 class TestSystemRedesign(TestCase):
     def setUp(self):
         TestRabbitIdentity.setUp(self)
+
+    def test_updates_has_no_legacy_link(self):
+        response = self.client.get("/system-info/", {"section": "updates"})
+        self.assertNotContains(response, 'href="/upgrade/"')
+        self.assertContains(response, 'id="start-update"')
+
+    def test_network_displays_ssid(self):
+        with mock.patch.object(
+            NabWebSytemInfoView,
+            "get_os_info",
+            return_value={
+                "hostname": "rabbit",
+                "network": "Rabbit: Wi-Fi\\5G",
+            },
+        ):
+            response = self.client.get("/system-info/", {"section": "network"})
+        self.assertContains(response, "<dd>Rabbit: Wi-Fi\\5G</dd>", html=True)
 
     @mock.patch(
         "nabclockd.nabclockd.os.path.realpath",

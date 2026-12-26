@@ -48,7 +48,6 @@
         <div class="row-set"><div><span class="label big" id="update-summary">{% trans "Checking for updates..." %}</span><span class="hint" id="update-last-check"></span><span class="hint" id="update-warning"></span></div><div class="buttons"><button type="button" class="btn btn-plain" id="check-updates">{% trans "Check now" %}</button><button type="button" class="btn btn-primary" id="start-update" disabled>{% trans "Update now" %}</button></div></div>
         <div class="row-set stack" id="update-progress" hidden><div class="progress"><div class="progress-bar progress-bar-striped progress-bar-animated" style="width:100%"></div></div><p class="hint mt-2 mb-0" id="update-step" role="status"></p></div>
         <details class="row-set stack" open><summary>{% trans "What's installed" %}</summary><dl class="facts">{% for key, name in repositories %}<div class="repository" data-repository="{{ key }}"><dt>{{ name }}</dt><dd><span class="repository-version"></span><span class="hint repository-status">{% trans "Checking..." %}</span><span class="hint repository-warning"></span></dd></div>{% endfor %}</dl></details>
-        <p class="row-set"><a href="/upgrade/">{% trans "Open the legacy update page" %}</a></p>
       </div>
       {% elif section == "status" %}
       <header><h2>{% trans "Status" %}</h2><p>{% trans "What's inside your rabbit, and whether it's working." %}</p></header>

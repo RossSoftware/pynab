@@ -1041,6 +1041,37 @@ class NabWebSytemInfoView(BaseView):
     def template_name(self):
         return "nabweb/system-info/index.html"
 
+    def get_wifi_network(self):
+        try:
+            result = subprocess.run(
+                [
+                    "nmcli",
+                    "--terse",
+                    "--escape",
+                    "no",
+                    "--fields",
+                    "ACTIVE,SSID",
+                    "device",
+                    "wifi",
+                    "list",
+                    "--rescan",
+                    "no",
+                ],
+                check=True,
+                capture_output=True,
+                text=True,
+                timeout=5,
+                env={**os.environ, "LC_ALL": "C"},
+            )
+        except (OSError, subprocess.SubprocessError):
+            logging.exception("Could not read the active Wi-Fi network")
+            return ""
+        for line in result.stdout.splitlines():
+            active, separator, ssid = line.partition(":")
+            if separator and active == "yes":
+                return ssid
+        return ""
+
     def get_os_info(self):
         version = "(Unknown)"
         if os.path.isdir("/boot/dietpi"):
@@ -1069,7 +1100,7 @@ class NabWebSytemInfoView(BaseView):
         )
         hostname = os.popen("hostname").read().rstrip()
         ip_address = os.popen("hostname -I").read().rstrip()
-        wifi_essid = os.popen("iwgetid -r").read().rstrip()
+        wifi_essid = self.get_wifi_network()
         try:
             with open("/proc/uptime", "r") as uptime_f:
                 uptime = int(float(uptime_f.readline().split()[0]))

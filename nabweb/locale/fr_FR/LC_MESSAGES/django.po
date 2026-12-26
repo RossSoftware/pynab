@@ -16,6 +16,9 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
+msgid "Rarely"
+msgstr "Rarement"
+
 msgid "The tag reader is unavailable, or nabd cannot be reached."
 msgstr "Le lecteur de tags est indisponible ou nabd ne répond pas."
 

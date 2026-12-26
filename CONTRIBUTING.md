@@ -99,6 +99,9 @@ The redesigned Home, Services, NFC, Warren and System pages use the Bootstrap 5
 base and local assets in `nabweb/static/nabweb/redesign/`. Legacy pages still
 use Bootstrap 4; keep the two bases separate. Shared location, time zone and
 language settings are available in System.
+The redesigned pages do not link to the legacy Home, Services or Updates pages;
+their routes remain available for direct access. System's Network section reads
+the active Wi-Fi SSID from NetworkManager using `nmcli`, without rescanning.
 
 NFC setup reuses each service's RFID data form. Radio, Webhook and IFTTT store
 their settings by tag ID after the tag write succeeds; a failed settings save

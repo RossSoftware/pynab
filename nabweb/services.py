@@ -97,6 +97,7 @@ def service_context(request):
                 taichi.taichi_frequency,
                 [
                     (0, _("Not at all")),
+                    (30, _("Rarely")),
                     (50, _("Somewhat")),
                     (125, _("A lot")),
                     (250, _("Like crazy")),
