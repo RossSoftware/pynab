@@ -231,6 +231,10 @@ a { --bs-link-color-rgb: 106, 42, 163; }
 .place a { display: inline-block; margin-left: .75rem; font-weight: 700; }
 .finder { position: relative; width: 16rem; max-width: 55%; flex: none; }
 .row-set .finder .form-control { width: 100%; max-width: none; }
+.finder .input-group { flex-wrap: nowrap; }
+.row-set .finder .input-group .form-control { flex: 1 1 auto; width: 1%; min-width: 0; }
+.stacked .row-set > div:not(.finder) { width: 16rem; max-width: 55%; }
+.stacked .row-set > div .form-control, .stacked .row-set > div .form-select { width: 100%; max-width: none; }
 .finder .dropdown-menu {
   --bs-dropdown-bg: var(--surface); --bs-dropdown-link-active-bg: var(--accent);
   --bs-dropdown-border-color: var(--line); --bs-dropdown-border-radius: .75rem;
@@ -279,7 +283,7 @@ summary + .facts { margin-top: .75rem; }
 .pick input:checked + label { background: var(--surface); box-shadow: 0 1px 2px rgb(37 21 60 / .25); }
 .pick input:focus-visible + label { outline: 3px solid var(--sky); }
 .day { display: grid; grid-template-columns: 6.5rem 1fr auto; gap: 1rem; align-items: center; padding: .4rem 0; }
-.day[hidden], .row-set[hidden] { display: none; }
+.day[hidden], .row-set[hidden], .finder select[hidden] { display: none; }
 .day-name { font-weight: 700; }
 .day-times { display: flex; align-items: center; gap: .4rem; }
 .day-times input { width: 7.6rem !important; max-width: none !important; }
@@ -307,6 +311,7 @@ summary + .facts { margin-top: .75rem; }
   .stacked .row-set { display: block; }
   .stacked .row-set label { display: block; margin-bottom: .5rem; }
   .stacked .row-set .form-select, .stacked .row-set input.form-control, .stacked .finder { width: 100%; max-width: none; }
+  .stacked .row-set > div:not(.finder) { width: 100%; max-width: none; }
 }
 
 .savebar {

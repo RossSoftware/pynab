@@ -16,6 +16,258 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
+msgid "All of System"
+msgstr "Tout le système"
+
+msgid "Set up"
+msgstr "Configuration"
+
+msgid "Your rabbit"
+msgstr "Votre lapin"
+
+msgid "No name yet"
+msgstr "Pas encore de nom"
+
+msgid "Network"
+msgstr "Réseau"
+
+msgid "Software updates"
+msgstr "Mises à jour logicielles"
+
+msgid "Can't reach nabd"
+msgstr "Impossible de joindre nabd"
+
+msgid "Check hardware"
+msgstr "Vérifier le matériel"
+
+msgid "Hardware available"
+msgstr "Matériel disponible"
+
+msgid "Power"
+msgstr "Alimentation"
+
+msgid "Restart or shut down"
+msgstr "Redémarrer ou éteindre"
+
+msgid "Support"
+msgstr "Assistance"
+
+msgid "Lights, voice and links"
+msgstr "Lumières, voix et liens"
+
+msgid "These apply to everything your rabbit does."
+msgstr "Ces paramètres s'appliquent à toutes les activités de votre lapin."
+
+msgid "Shown on Home and to other rabbits in your Warren"
+msgstr "Affiché sur l'accueil et aux autres lapins de votre garenne"
+
+msgid "Keep current location"
+msgstr "Garder le lieu actuel"
+
+msgid "Used for speech and for this site"
+msgstr "Utilisée pour la parole et pour ce site"
+
+msgid "How your rabbit is connected, and how to find it."
+msgstr "Comment votre lapin est connecté et comment le trouver."
+
+msgid "Changing it may require reconnecting to the rabbit."
+msgstr "Après modification, vous devrez peut-être vous reconnecter au lapin."
+
+msgid "Save hostname"
+msgstr "Enregistrer le nom d'hôte"
+
+msgid "Wi-Fi network"
+msgstr "Réseau Wi-Fi"
+
+msgid "SSH access"
+msgstr "Accès SSH"
+
+msgid "New features and fixes for your rabbit's software."
+msgstr "Nouveautés et corrections du logiciel de votre lapin."
+
+msgid "Could not check for updates."
+msgstr "Impossible de vérifier les mises à jour."
+
+msgid "Changes ready"
+msgstr "modifications disponibles"
+
+msgid "Last checked"
+msgstr "Dernière vérification"
+
+msgid "This is a local branch; web updates are not available."
+msgstr "Cette branche est locale ; les mises à jour web ne sont pas disponibles."
+
+msgid "This rabbit is not tracking origin/release. Updating may require SSH."
+msgstr "Ce lapin ne suit pas origin/release. La mise à jour peut nécessiter SSH."
+
+msgid "Update now? Keep the rabbit plugged in until the update finishes."
+msgstr "Mettre à jour maintenant ? Gardez le lapin branché jusqu'à la fin."
+
+msgid "Local files were changed. The update may fail. Update anyway?"
+msgstr "Des fichiers locaux ont été modifiés. La mise à jour peut échouer. Continuer ?"
+
+msgid "Some repositories could not be checked. Local changes may also prevent the update. Update anyway?"
+msgstr "Certains dépôts n'ont pas pu être vérifiés. Des modifications locales peuvent aussi empêcher la mise à jour. Continuer ?"
+
+msgid "Waiting for the web server to reconnect."
+msgstr "En attente de reconnexion au serveur web."
+
+msgid "The update process has finished. Check the update status and logs for the result."
+msgstr "La mise à jour est terminée. Vérifiez son résultat dans l'état des mises à jour et les journaux."
+
+msgid "No update is running. Check the update logs."
+msgstr "Aucune mise à jour en cours. Consultez les journaux de mise à jour."
+
+msgid "Checking for updates..."
+msgstr "Recherche de mises à jour..."
+
+msgid "Update now"
+msgstr "Mettre à jour"
+
+msgid "What's installed"
+msgstr "Éléments installés"
+
+msgid "Checking..."
+msgstr "Vérification..."
+
+msgid "Open the legacy update page"
+msgstr "Ouvrir l'ancienne page de mise à jour"
+
+msgid "What's inside your rabbit, and whether it's working."
+msgstr "Ce que contient votre lapin et son état de fonctionnement."
+
+msgid "Can't reach nabd, your rabbit's main program."
+msgstr "Impossible de joindre nabd, le programme principal du lapin."
+
+msgid "Check the hardware details below."
+msgstr "Vérifiez les informations matérielles ci-dessous."
+
+msgid "Microphone"
+msgstr "Microphone"
+
+msgid "Tag reader"
+msgstr "Lecteur de tags"
+
+msgid "Test the hardware"
+msgstr "Tester le matériel"
+
+msgid "Watch your rabbit while the test runs"
+msgstr "Observez votre lapin pendant le test"
+
+msgid "Test lights"
+msgstr "Tester les lumières"
+
+msgid "Test ears"
+msgstr "Tester les oreilles"
+
+msgid "Testing hardware..."
+msgstr "Test du matériel en cours..."
+
+msgid "Hardware test complete."
+msgstr "Test du matériel terminé."
+
+msgid "Software"
+msgstr "Logiciel"
+
+msgid "Running for"
+msgstr "En fonctionnement depuis"
+
+msgid "nabd running for"
+msgstr "nabd en fonctionnement depuis"
+
+msgid "Connected programs"
+msgstr "Programmes connectés"
+
+msgid "Always shut down here before unplugging your rabbit."
+msgstr "Éteignez toujours votre lapin ici avant de le débrancher."
+
+msgid "Can't reach nabd, your rabbit's main program. If nabd is not running, System can request the power action directly."
+msgstr "Impossible de joindre nabd, le programme principal du lapin. Si nabd est arrêté, le système peut demander l'action directement."
+
+msgid "Restart"
+msgstr "Redémarrer"
+
+msgid "Often fixes a rabbit that's acting up"
+msgstr "Résout souvent les problèmes d'un lapin capricieux"
+
+msgid "Restart your rabbit?"
+msgstr "Redémarrer votre lapin ?"
+
+msgid "Restart requested. Reconnect when your rabbit is back."
+msgstr "Redémarrage demandé. Reconnectez-vous lorsque votre lapin sera revenu."
+
+msgid "Shut down"
+msgstr "Éteindre"
+
+msgid "To start it again, unplug it and plug it back in"
+msgstr "Pour le rallumer, débranchez-le puis rebranchez-le"
+
+msgid "Shut down your rabbit?"
+msgstr "Éteindre votre lapin ?"
+
+msgid "Shutdown requested. Wait at least 10 seconds before unplugging."
+msgstr "Arrêt demandé. Attendez au moins 10 secondes avant de débrancher."
+
+msgid "Power request failed."
+msgstr "La demande d'alimentation a échoué."
+
+msgid "What the lights mean, and how to talk to your rabbit."
+msgstr "La signification des lumières et comment parler à votre lapin."
+
+msgid "The light underneath"
+msgstr "La lumière sous le lapin"
+
+msgid "Cyan"
+msgstr "Cyan"
+
+msgid "Connected, all is well"
+msgstr "Connecté, tout va bien"
+
+msgid "Orange"
+msgstr "Orange"
+
+msgid "On your network, but no internet. Check your router."
+msgstr "Connecté au réseau, mais pas à Internet. Vérifiez votre routeur."
+
+msgid "Red"
+msgstr "Rouge"
+
+msgid "Not on your network. Check your Wi-Fi."
+msgstr "Non connecté au réseau. Vérifiez votre Wi-Fi."
+
+msgid "Talk to it"
+msgstr "Lui parler"
+
+msgid "Hold the button on its head until it beeps. Wait a couple of seconds, ask your question, then let go. Your voice never leaves the rabbit."
+msgstr "Maintenez le bouton sur sa tête jusqu'au bip. Attendez quelques secondes, posez votre question, puis relâchez. Votre voix ne quitte jamais le lapin."
+
+msgid "Shut it down without this site"
+msgstr "L'éteindre sans ce site"
+
+msgid "Press the head button quickly three times in a row."
+msgstr "Appuyez rapidement trois fois de suite sur le bouton de sa tête."
+
+msgid "Weather lights"
+msgstr "Lumières de la météo"
+
+msgid "Air quality lights"
+msgstr "Lumières de qualité de l'air"
+
+msgid "More"
+msgstr "En savoir plus"
+
+msgid "Tag:Tag:Tag forum"
+msgstr "Forum Tag:Tag:Tag"
+
+msgid "More help"
+msgstr "Plus d'aide"
+
+msgid "The request failed. Please try again."
+msgstr "La demande a échoué. Réessayez."
+
+msgid "Set in System"
+msgstr "Réglé dans Système"
+
 msgid "All services"
 msgstr "Tous les services"
 

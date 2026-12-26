@@ -15,6 +15,33 @@ from .models import Config, ScheduledMessage
 from .nabweatherd import NabWeatherd
 
 
+def parse_location(location):
+    try:
+        try:
+            data = json.loads(location)
+        except json.JSONDecodeError:
+            data = ast.literal_eval(location)
+        if not isinstance(data, dict):
+            raise ValueError("Location must be an object")
+        json.dumps(data, allow_nan=False)
+        if not all(
+            isinstance(data.get(key), str) and data[key]
+            for key in ("name", "country")
+        ):
+            raise ValueError("Location must have a name and country")
+        for key, limit in (("lat", 90), ("lon", 180)):
+            value = data.get(key)
+            if (
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not -limit <= value <= limit
+            ):
+                raise ValueError("Invalid coordinates")
+        return data
+    except (ValueError, SyntaxError, TypeError) as error:
+        raise ValueError("Invalid location") from error
+
+
 class SettingsView(TemplateView):
     template_name = "nabweatherd/settings.html"
 
@@ -56,30 +83,8 @@ class SettingsView(TemplateView):
             location = request.POST["location"]
             if location != "":
                 try:
-                    try:
-                        location_json = json.loads(location)
-                    except json.JSONDecodeError:
-                        location_json = ast.literal_eval(location)
-                    if not isinstance(location_json, dict):
-                        raise ValueError("Location must be an object")
-                    json.dumps(location_json, allow_nan=False)
-                    if not all(
-                        isinstance(location_json.get(key), str)
-                        and location_json[key]
-                        for key in ("name", "country")
-                    ):
-                        raise ValueError(
-                            "Location must have a name and country"
-                        )
-                    for key, limit in (("lat", 90), ("lon", 180)):
-                        value = location_json.get(key)
-                        if (
-                            isinstance(value, bool)
-                            or not isinstance(value, (int, float))
-                            or not -limit <= value <= limit
-                        ):
-                            raise ValueError("Invalid coordinates")
-                except (ValueError, SyntaxError, TypeError):
+                    location_json = parse_location(location)
+                except ValueError:
                     return JsonResponse(
                         {"status": "error", "message": _("Invalid location.")},
                         status=400,

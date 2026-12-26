@@ -1,264 +1,82 @@
-{% extends 'nabweb/_base.html' %}
-{% load i18n %}
-{% load duration_filter %}
-{% block subtitle %}{% trans "System information" %}{% endblock %}
+{% extends 'nabweb/_redesign_base.html' %}
+{% load static i18n duration_filter %}
+{% block subtitle %}{% trans "System" %}{% endblock %}
+{% block body_state %}idle{% endblock %}
 {% block content %}
-  <div class="row justify-content-center">
-    <div class="col-xl-8 col-lg-10 col-md-10 mb-3">
-      <div class="card">
-        <div class="card-header">
-          <h5 class="card-title">{% trans "Rabbit identity" %}</h5>
-        </div>
-        <div class="card-body">
-          {% if settings_message %}
-          <div class="alert alert-success" role="status">{{ settings_message }}</div>
-          {% endif %}
-          <form method="post">
-            {% csrf_token %}
-            <input type="hidden" name="action" value="name">
-            <div class="form-group">
-              <label for="id_name">{% trans "Friendly name" %}</label>
-              <input class="form-control" id="id_name" name="name" maxlength="64" value="{{ name_form.name.value|default_if_none:'' }}" aria-describedby="name-help">
-              <small id="name-help" class="form-text text-muted">{% trans "Optional; this name is separate from the network hostname." %}</small>
-              {% for error in name_form.name.errors %}<div class="text-danger" role="alert">{{ error }}</div>{% endfor %}
-            </div>
-            <button type="submit" class="btn btn-primary">{% trans "Save" %}</button>
-          </form>
-          <hr>
-          <form method="post">
-            {% csrf_token %}
-            <input type="hidden" name="action" value="hostname">
-            <div class="form-group">
-              <label for="id_hostname">{% trans "Hostname" %}</label>
-              <input class="form-control" id="id_hostname" name="hostname" maxlength="63" required value="{{ hostname_form.hostname.value|default_if_none:'' }}" aria-describedby="hostname-help">
-              <small id="hostname-help" class="form-text text-muted">{% trans "Use a unique network hostname. Changing it may require reconnecting to the rabbit." %}</small>
-              {% for error in hostname_form.hostname.errors %}<div class="text-danger" role="alert">{{ error }}</div>{% endfor %}
-            </div>
-            <button type="submit" class="btn btn-primary">{% trans "Save" %}</button>
-          </form>
-        </div>
-      </div>
-    </div>
-  </div>
-  <div class="row justify-content-center">
-    <div class="col-xl-8 col-lg-10 col-md-10 mb-3">
-      <div class="card">
-        <div class="card-header">
-          {% if os.variant == "Raspberry Pi" %}
-          <h5 class="card-title"><a class="help-link" href='https://www.raspberrypi.com/software/operating-systems/#raspberry-pi-os' target='_blank' rel='noopener noreferrer'>{% blocktrans with variant=os.variant %}{{ variant }} OS{% endblocktrans %}</a></h5>
-          {% elif os.variant == "DietPi" %}
-          <h5 class="card-title"><a class="help-link" href=https://dietpi.com target='_blank' rel='noopener noreferrer'>{% blocktrans with variant=os.variant %}{{ variant }} OS{% endblocktrans %}</a></h5>
-          {% else %}
-          <h5 class="card-title">{% blocktrans with variant=os.variant %}{{ variant }} OS{% endblocktrans %}</h5>
-          {% endif %}
-        </div>
-        <div class="card-body">
-          <dl class="row">
-            <dt class="col-sm-4">{% trans "Version" %}</dt>
-            <dd class="col-sm-8">{{ os.version }}</dd>
-            <dt class="col-sm-4">{% trans "Hostname" %}</dt>
-            <dd class="col-sm-8">{{ os.hostname }}</dd>
-            <dt class="col-sm-4">{% trans "IP address" %}</dt>
-            <dd class="col-sm-8">{{ os.address }}</dd>
-            {% if os.network %}
-            {% if os.variant == "Raspberry Pi" %}
-            <dt class="col-sm-4"><a class="help-link" href='https://www.raspberrypi.com/documentation/computers/configuration.html#setting-up-a-headless-raspberry-pi' target='_blank' rel='noopener noreferrer'>{% trans "Wireless network" %}</a></dt>
-            {% else %}
-            <dt class="col-sm-4">{% trans "Wireless network" %}</dt>
-            {% endif %}
-            <dd class="col-sm-8">{{ os.network }}</dd>
-            {% endif %}
-            <dt class="col-sm-4">{% trans "Uptime" %}</dt>
-            <dd class="col-sm-8">{{ os.uptime|duration }}</dd>
-            {% if os.variant == "Raspberry Pi" %}
-            <dt class="col-sm-4"><a class="help-link" href='https://www.raspberrypi.com/documentation/computers/remote-access.html#ssh' target='_blank' rel='noopener noreferrer'>{% trans "SSH (Secure shell)" %}</a></dt>
-            {% else %}
-            <dt class="col-sm-4">{% trans "SSH (Secure shell)" %}</dt>
-            {% endif %}
-            <dd class="col-sm-8">{% if os.ssh == "sshwarn" %}<span class="text-danger">{% trans "Enabled with default password" %}</span>{% else %}{% if os.ssh == "active" %}{% trans "Enabled" %}{% else %}{% trans "Disabled" %}{% endif %}{% endif %}</dd>
-          </dl>
-          <dl class="row">
-            <dt class="col-sm-4">{% trans "Maintenance"%}</dt>
-            <dd class="col-sm-8">
-                <button id="button-reboot" data-toggle="modal" data-target="#confirm-reboot" data-shutdown-url="{% url 'nabweb.shutdown' mode='reboot' %}" class="btn btn-warning">{% trans "Reboot"%}<span class="spinner d-none"> <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span></span></button>
-                <button id="button-shutdown" data-toggle="modal" data-target="#confirm-shutdown" data-shutdown-url="{% url 'nabweb.shutdown' mode='shutdown' %}" class="btn btn-danger">{% trans "Shutdown"%}<span class="spinner d-none"> <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span></span></button>
-            </dd>
-          </dl>
-          <dl class="row" id="rebootMessageRow" style="display:none">
-            <dt class="col-sm-4"></dt>
-            <dd class="col-sm-8">
-	    <code>{% trans "<b>Reboot is in progress!</b>"%}</code>
-            </dd>
-          </dl>
-          <dl class="row" id="shutdownMessageRow" style="display:none">
-            <dt class="col-sm-4"></dt>
-            <dd class="col-sm-8">
-	    <code>{% trans "<b>Shutdown is in progress!</b>"%}<BR>{% trans "Please wait at least 10 seconds before unplugging the power cable."%}</code>
-            </dd>
-          </dl>
-        </div>
-      </div>
-    </div>
-  </div>
-  <div class="row justify-content-center">
-    <div class="col-xl-8 col-lg-10 col-md-10 mb-3">
-      <div class="card">
-        <div class="card-header">
-          <h5 class="card-title">{% trans "Nabd daemon" %}</h5>
-        </div>
-        <div class="card-body">
-          {% if gestalt.status == "error" %}
-          <div class="alert alert-danger" role="alert">
-            {{ gestalt.message }}
+{% static 'nabweb/redesign/icons.svg' as icons %}
+<h1 class="mb-4">{% trans "System" %}</h1>
+{% if settings_message %}<div class="alert alert-success" role="status">{{ settings_message }}</div>{% endif %}
+<div class="split" id="system-layout" data-open="{% if section_open %}true{% else %}false{% endif %}">
+  <nav class="list" aria-label="{% trans 'All of System' %}">
+    {% for group in system_groups %}<h2 class="group-name">{{ group.name }}</h2>
+      {% for id, name, icon, color, summary in group.items %}
+      <a class="service" href="?section={{ id }}" style="--c:var(--{{ color }})"{% if section == id %} aria-current="page"{% endif %}>
+        <svg class="icon" aria-hidden="true"><use href="{{ icons }}#i-{{ icon }}"></use></svg><div><strong>{{ name }}</strong><small>{{ summary }}</small></div>
+        <svg class="icon chev" aria-hidden="true"><use href="{{ icons }}#i-chevron-right"></use></svg>
+      </a>
+      {% endfor %}
+    {% endfor %}
+  </nav>
+  <div><a class="back" href="/system-info/">{% trans "All of System" %}</a>
+    <section class="sheet{% if section == 'rabbit' %} stacked{% endif %}">
+      {% if section == "rabbit" %}
+      <header><h2>{% trans "Your rabbit" %}</h2><p>{% trans "These apply to everything your rabbit does." %}</p></header>
+      <form method="post" id="rabbit-settings">{% csrf_token %}<input type="hidden" name="action" value="settings">
+        <div class="row-set"><label for="id_name">{% trans "Name" %}<span class="hint">{% trans "Shown on Home and to other rabbits in your Warren" %}</span></label><div><input class="form-control" id="id_name" name="name" maxlength="64" value="{{ settings_form.name.value|default_if_none:'' }}">{% for error in settings_form.name.errors %}<p class="error" role="alert">{{ error }}</p>{% endfor %}{% for error in name_form.name.errors %}<p class="error" role="alert">{{ error }}</p>{% endfor %}</div></div>
+        <div class="row-set"><label for="location-search">{% trans "Location" %}<span class="hint">{% trans "Used by Weather and Air quality." %}</span></label>
+          <div class="finder"><span class="hint">{{ weather.location_user_friendly }}</span><div class="input-group"><input class="form-control" id="location-search" autocomplete="off" placeholder="{% trans 'City or postcode' %}"><button type="button" class="btn btn-plain" id="location-search-button">{% trans "Search" %}</button></div>
+            <label class="visually-hidden" for="location-choice">{% trans "Matching places" %}</label>
+            <select class="form-select mt-2" id="location-choice" name="location"{% if not settings_form.location.value %} hidden{% endif %}><option value="">{% trans "Keep current location" %}</option>{% if settings_form.location.value %}<option selected value="{{ settings_form.location.value }}">{{ selected_location|default:settings_form.location.value }}</option>{% endif %}</select>
+            <p class="error" id="location-error" role="alert" hidden></p>{% for error in settings_form.location.errors %}<p class="error" role="alert">{{ error }}</p>{% endfor %}
           </div>
-          {% else %}
-          <dl class="row">
-            <dt class="col-sm-4">{% trans "State" %}</dt>
-            <dd class="col-sm-8">{{ gestalt.result.state }}</dd>
-            <dt class="col-sm-4">{% trans "Uptime" %}</dt>
-            <dd class="col-sm-8">{{ gestalt.result.uptime|duration }}</dd>
-            <dt class="col-sm-4">{% trans "Clients (including website)" %}</dt>
-            <dd class="col-sm-8">{{ gestalt.result.connections }}</dd>
-          </dl>
-          {% endif %}
         </div>
+        <div class="row-set"><label for="timezone">{% trans "Time zone" %}<span class="hint">{% trans "Used by Clock for chimes and awake hours." %}</span></label><div><select class="form-select" id="timezone" name="timezone">{% if timezone not in timezones %}<option value="{{ timezone }}"{% if settings_form.timezone.value == timezone %} selected{% endif %}>{{ timezone }}</option>{% endif %}{% for zone in timezones %}<option value="{{ zone }}"{% if settings_form.timezone.value == zone %} selected{% endif %}>{{ zone }}</option>{% endfor %}</select>{% for error in settings_form.timezone.errors %}<p class="error" role="alert">{{ error }}</p>{% endfor %}</div></div>
+        <div class="row-set"><label for="language">{% trans "Language" %}<span class="hint">{% trans "Used for speech and for this site" %}</span></label><div><select class="form-select" id="language" name="locale">{% for code, name, active in locales %}<option value="{{ code }}"{% if settings_form.locale.value == code %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>{% for error in settings_form.locale.errors %}<p class="error" role="alert">{{ error }}</p>{% endfor %}</div></div>
+        <div class="savebar" hidden><span>{% trans "Unsaved changes" %}</span><button type="reset" class="btn btn-link">{% trans "Discard" %}</button><button type="submit" class="btn btn-primary">{% trans "Save" %}</button></div>
+      </form>
+      {% elif section == "network" %}
+      <header><h2>{% trans "Network" %}</h2><p>{% trans "How your rabbit is connected, and how to find it." %}</p></header>
+      <form method="post">{% csrf_token %}<input type="hidden" name="action" value="hostname">
+        <div class="row-set"><label for="id_hostname">{% trans "Hostname" %}<span class="hint">{% trans "Changing it may require reconnecting to the rabbit." %}</span></label><div><input class="form-control" id="id_hostname" name="hostname" maxlength="63" required value="{{ hostname_form.hostname.value|default_if_none:'' }}">{% for error in hostname_form.hostname.errors %}<p class="error" role="alert">{{ error }}</p>{% endfor %}</div></div>
+        <div class="row-set"><span></span><button class="btn btn-primary">{% trans "Save hostname" %}</button></div>
+      </form>
+      <div class="row-set stack"><dl class="facts"><div><dt>{% trans "Wi-Fi network" %}</dt><dd>{{ os.network|default:"—" }}</dd></div><div><dt>{% trans "IP address" %}</dt><dd>{{ os.address|default:"—" }}</dd></div><div><dt>{% trans "SSH access" %}</dt><dd>{% if os.ssh == "sshwarn" %}<strong class="error">{% trans "Enabled with default password" %}</strong>{% elif os.ssh == "active" %}{% trans "Enabled" %}{% elif os.ssh == "inactive" %}{% trans "Disabled" %}{% else %}{% trans "Unknown" %}{% endif %}</dd></div></dl></div>
+      {% elif section == "updates" %}
+      <header><h2>{% trans "Updates" %}</h2><p>{% trans "New features and fixes for your rabbit's software." %}</p></header>
+      <div id="updates" data-unknown="{% trans 'Could not check for updates.' %}" data-current="{% trans 'Up to date' %}" data-ready="{% trans 'Changes ready' %}" data-checked="{% trans 'Last checked' %}" data-local="{% trans 'You have local changes in this repository.' %}" data-commits="{% trans 'You have unpushed local commits in this repository.' %}" data-local-branch="{% trans 'This is a local branch; web updates are not available.' %}" data-other-branch="{% trans 'This rabbit is not tracking origin/release. Updating may require SSH.' %}" data-confirm="{% trans 'Update now? Keep the rabbit plugged in until the update finishes.' %}" data-confirm-local="{% trans 'Local files were changed. The update may fail. Update anyway?' %}" data-confirm-incomplete="{% trans 'Some repositories could not be checked. Local changes may also prevent the update. Update anyway?' %}" data-reconnecting="{% trans 'Waiting for the web server to reconnect.' %}" data-finished="{% trans 'The update process has finished. Check the update status and logs for the result.' %}" data-no-start="{% trans 'No update is running. Check the update logs.' %}">
+        {% csrf_token %}
+        <div class="row-set"><div><span class="label big" id="update-summary">{% trans "Checking for updates..." %}</span><span class="hint" id="update-last-check"></span><span class="hint" id="update-warning"></span></div><div class="buttons"><button type="button" class="btn btn-plain" id="check-updates">{% trans "Check now" %}</button><button type="button" class="btn btn-primary" id="start-update" disabled>{% trans "Update now" %}</button></div></div>
+        <div class="row-set stack" id="update-progress" hidden><div class="progress"><div class="progress-bar progress-bar-striped progress-bar-animated" style="width:100%"></div></div><p class="hint mt-2 mb-0" id="update-step" role="status"></p></div>
+        <details class="row-set stack" open><summary>{% trans "What's installed" %}</summary><dl class="facts">{% for key, name in repositories %}<div class="repository" data-repository="{{ key }}"><dt>{{ name }}</dt><dd><span class="repository-version"></span><span class="hint repository-status">{% trans "Checking..." %}</span><span class="hint repository-warning"></span></dd></div>{% endfor %}</dl></details>
+        <p class="row-set"><a href="/upgrade/">{% trans "Open the legacy update page" %}</a></p>
       </div>
-    </div>
-  </div>
-  <div class="row justify-content-center">
-    <div class="col-xl-8 col-lg-10 col-md-10 mb-3">
-      <div class="card">
-        <div class="card-header">
-          <h5 class="card-title">{% trans "Hardware" %}</h5>
-        </div>
-        <div class="card-body">
-          <dl class="row">
-            <dt class="col-sm-4">{% trans "Computer" %}</dt>
-            <dd class="col-sm-8">{{ pi.model }}</dd>
-          </dl>
-          {% if gestalt.status == "error" %}
-          <div class="alert alert-danger" role="alert">
-            {{ gestalt.message }}
-          </div>
-          {% else %}
-          <dl class="row">
-            <dt class="col-sm-4">{% trans "Hat card" %}</dt>
-            <dd class="col-sm-8">{{ gestalt.result.hardware.model }}</dd>
-            <dt class="col-sm-4">{% trans "Sound card" %}</dt>
-            <dd class="col-sm-8">{{ gestalt.result.hardware.sound_card }}</dd>
-            <dt class="col-sm-4">{% trans "Sound input" %}</dt>
-            <dd class="col-sm-8">{% if gestalt.result.hardware.sound_input %}{% trans "Yes" %}{% else %}{% trans "No" %}{% endif %}</dd>
-            <dt class="col-sm-4">{% trans "Left ear" %}</dt>
-            <dd class="col-sm-8">{{ gestalt.result.hardware.left_ear_status }}</dd>
-            <dt class="col-sm-4">{% trans "Right ear" %}</dt>
-            <dd class="col-sm-8">{{ gestalt.result.hardware.right_ear_status }}</dd>
-            <dt class="col-sm-4">{% trans "RFID or NFC" %}</dt>
-            <dd class="col-sm-8">{% if gestalt.result.hardware.rfid %}{% trans "Yes" %}{% else %}{% trans "No" %}{% endif %}</dd>
-          </dl>
-          {% endif %}
-          <dl class="row">
-            <dt class="col-sm-4">{% trans "Hardware test"%}</dt>
-            <dd class="col-sm-8">
-                <button data-test-url="{% url 'nabweb.test' test='leds' %}" class="btn btn-outline-secondary btn-sm hardware-test-button">{% trans "LEDs"%}<span class="spinner d-none"> <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span></span></button>
-                <button data-test-url="{% url 'nabweb.test' test='ears' %}" class="btn btn-outline-secondary btn-sm hardware-test-button">{% trans "Ears"%}<span class="spinner d-none"> <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span></span></button></dd>
-          </dl>
-        </div>
+      {% elif section == "status" %}
+      <header><h2>{% trans "Status" %}</h2><p>{% trans "What's inside your rabbit, and whether it's working." %}</p></header>
+      <div class="row-set stack"><h3>{% trans "Hardware" %}</h3>{% if gestalt.status != "ok" %}<div class="notice" role="alert">{% trans "Can't reach nabd, your rabbit's main program." %} {{ gestalt.message }}</div>{% elif hardware_attention %}<div class="notice" role="status">{% trans "Check the hardware details below." %}</div>{% endif %}
+        <dl class="facts"><div><dt>{% trans "Computer" %}</dt><dd>{{ pi.model|default:"—" }}</dd></div>
+        {% if gestalt.status == "ok" %}<div><dt>{% trans "Hat card" %}</dt><dd>{{ gestalt.result.hardware.model|default:"—" }}</dd></div><div><dt>{% trans "Left ear" %}</dt><dd>{{ gestalt.result.hardware.left_ear_status|default:"—" }}</dd></div><div><dt>{% trans "Right ear" %}</dt><dd>{{ gestalt.result.hardware.right_ear_status|default:"—" }}</dd></div><div><dt>{% trans "Sound card" %}</dt><dd>{{ gestalt.result.hardware.sound_card|default:"—" }}</dd></div><div><dt>{% trans "Microphone" %}</dt><dd>{% if gestalt.result.hardware.sound_input %}{% trans "Yes" %}{% else %}{% trans "No" %}{% endif %}</dd></div><div><dt>{% trans "Tag reader" %}</dt><dd>{% if gestalt.result.hardware.rfid %}{% trans "Yes" %}{% else %}{% trans "No" %}{% endif %}</dd></div>{% endif %}</dl>
       </div>
-    </div>
+      <div class="row-set"><div><span class="label">{% trans "Test the hardware" %}</span><span class="hint">{% trans "Watch your rabbit while the test runs" %}</span></div><div class="buttons">{% csrf_token %}<button type="button" class="btn btn-plain hardware-test" data-url="{% url 'nabweb.test' test='leds' %}"{% if gestalt.status != "ok" %} disabled{% endif %}>{% trans "Test lights" %}</button><button type="button" class="btn btn-plain hardware-test" data-url="{% url 'nabweb.test' test='ears' %}"{% if gestalt.status != "ok" %} disabled{% endif %}>{% trans "Test ears" %}</button></div></div>
+      <p class="error mx-4" id="hardware-result" role="status" hidden></p>
+      <div class="row-set stack"><h3>{% trans "Software" %}</h3><dl class="facts"><div><dt>{% trans "System" %}</dt><dd>{{ os.version }}</dd></div><div><dt>{% trans "Running for" %}</dt><dd>{{ os.uptime|duration }}</dd></div>{% if gestalt.status == "ok" %}<div><dt>nabd</dt><dd>{{ gestalt.result.state }}</dd></div><div><dt>{% trans "nabd running for" %}</dt><dd>{{ gestalt.result.uptime|duration }}</dd></div><div><dt>{% trans "Connected programs" %}</dt><dd>{{ gestalt.result.connections }}</dd></div>{% else %}<div><dt>nabd</dt><dd>{% trans "Can't reach nabd" %}</dd></div>{% endif %}</dl></div>
+      {% elif section == "power" %}
+      <header><h2>{% trans "Power" %}</h2><p>{% trans "Always shut down here before unplugging your rabbit." %}</p></header>
+      {% if gestalt.status != "ok" %}<div class="row-set stack"><div class="notice">{% trans "Can't reach nabd, your rabbit's main program. If nabd is not running, System can request the power action directly." %}</div></div>{% endif %}
+      <div class="row-set"><div><span class="label">{% trans "Restart" %}</span><span class="hint">{% trans "Often fixes a rabbit that's acting up" %}</span></div>{% csrf_token %}<button class="btn btn-plain power-action" data-url="{% url 'nabweb.shutdown' mode='reboot' %}" data-confirm="{% trans 'Restart your rabbit?' %}" data-message="{% trans 'Restart requested. Reconnect when your rabbit is back.' %}">{% trans "Restart" %}</button></div>
+      <div class="row-set"><div><span class="label">{% trans "Shut down" %}</span><span class="hint">{% trans "To start it again, unplug it and plug it back in" %}</span></div><button class="btn btn-danger power-action" data-url="{% url 'nabweb.shutdown' mode='shutdown' %}" data-confirm="{% trans 'Shut down your rabbit?' %}" data-message="{% trans 'Shutdown requested. Wait at least 10 seconds before unplugging.' %}">{% trans "Shut down" %}</button></div>
+      <p class="mx-4" id="power-result" role="status" hidden></p>
+      {% else %}
+      <header><h2>{% trans "Help" %}</h2><p>{% trans "What the lights mean, and how to talk to your rabbit." %}</p></header>
+      <div class="row-set stack"><h3>{% trans "The light underneath" %}</h3><dl class="lights"><dt style="--l:#1fc8d8">{% trans "Cyan" %}</dt><dd>{% trans "Connected, all is well" %}</dd><dt style="--l:var(--orange)">{% trans "Orange" %}</dt><dd>{% trans "On your network, but no internet. Check your router." %}</dd><dt style="--l:#e02d1b">{% trans "Red" %}</dt><dd>{% trans "Not on your network. Check your Wi-Fi." %}</dd></dl></div>
+      <div class="row-set stack"><h3>{% trans "Talk to it" %}</h3><p class="mb-0">{% trans "Hold the button on its head until it beeps. Wait a couple of seconds, ask your question, then let go. Your voice never leaves the rabbit." %}</p></div>
+      <div class="row-set stack"><h3>{% trans "Shut it down without this site" %}</h3><p class="mb-0">{% trans "Press the head button quickly three times in a row." %}</p></div>
+      <details class="row-set stack"><summary>{% trans "Weather lights" %}</summary><div class="gifs"><figure><img src="{% static 'nabweb/images/soleil.gif' %}" alt="" loading="lazy"><figcaption>{% trans "Sunshine" %}</figcaption></figure><figure><img src="{% static 'nabweb/images/nuages.gif' %}" alt="" loading="lazy"><figcaption>{% trans "Cloudy" %}</figcaption></figure><figure><img src="{% static 'nabweb/images/pluie.gif' %}" alt="" loading="lazy"><figcaption>{% trans "Rain" %}</figcaption></figure><figure><img src="{% static 'nabweb/images/orage.gif' %}" alt="" loading="lazy"><figcaption>{% trans "Thunderstorm" %}</figcaption></figure><figure><img src="{% static 'nabweb/images/neige.gif' %}" alt="" loading="lazy"><figcaption>{% trans "Snow" %}</figcaption></figure><figure><img src="{% static 'nabweb/images/pluie1h.gif' %}" alt="" loading="lazy"><figcaption>{% trans "Rain alert" %}</figcaption></figure></div></details>
+      <details class="row-set stack"><summary>{% trans "Air quality lights" %}</summary><div class="gifs"><figure><img src="{% static 'nabweb/images/air_ok.gif' %}" alt="" loading="lazy"><figcaption>{% trans "Good" %}</figcaption></figure><figure><img src="{% static 'nabweb/images/air_middle.gif' %}" alt="" loading="lazy"><figcaption>{% trans "Moderate" %}</figcaption></figure><figure><img src="{% static 'nabweb/images/air_bad.gif' %}" alt="" loading="lazy"><figcaption>{% trans "Bad" %}</figcaption></figure></div></details>
+      <div class="row-set stack"><h3>{% trans "More" %}</h3><ul class="links"><li><a id="nabblockly-link" href="#" target="_blank" rel="noopener noreferrer">NabBlockly</a></li><li><a href="https://www.tagtagtag.fr/forum/" target="_blank" rel="noopener noreferrer">{% trans "Tag:Tag:Tag forum" %}</a></li><li><a href="https://github.com/RossSoftware/pynab" target="_blank" rel="noopener noreferrer">GitHub</a></li><li><a href="/help/">{% trans "More help" %}</a></li></ul></div>
+      {% endif %}
+    </section>
   </div>
-  <div class="modal fade" id="confirm-reboot" tabindex="-1" role="dialog" aria-hidden="true">
-    <div class="modal-dialog" role="document">
-      <div class="modal-content">
-        <div class="modal-header">
-          <h5 class="modal-title">{% trans "Reboot" %}</h5>
-          <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-            <span aria-hidden="true">&times;</span>
-          </button>
-        </div>
-        <div class="modal-body">
-		{% trans "You are about to <b>reboot</b> the Raspberry Pi Linux system." %}<BR>{% trans "Do you want to proceed?" %}
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-secondary" data-dismiss="modal">{% trans "Cancel" %}</button>
-          <button type="button" id="button-reboot-confirm" class="btn btn-primary os-shutdown-button" data-dismiss="modal">{% trans "Reboot" %}</button>
-        </div>
-      </div>
-    </div>
-  </div>
-  <div class="modal fade" id="confirm-shutdown" tabindex="-1" role="dialog" aria-hidden="true">
-    <div class="modal-dialog" role="document">
-      <div class="modal-content">
-        <div class="modal-header">
-          <h5 class="modal-title">{% trans "Shutdown" %}</h5>
-          <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-            <span aria-hidden="true">&times;</span>
-          </button>
-        </div>
-        <div class="modal-body">
-		{% trans "You are about to <b>shutdown</b> the Raspberry Pi Linux system." %}<BR>{% trans "Do you want to proceed?" %}
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-secondary" data-dismiss="modal">{% trans "Cancel" %}</button>
-          <button type="button" id="button-shutdown-confirm" class="btn btn-primary os-shutdown-button" data-dismiss="modal">{% trans "Shutdown" %}</button>
-        </div>
-      </div>
-    </div>
-  </div>
-  <script type="text/javascript">
-    $(function() {
-      $(".hardware-test-button").each(function(i, btn) {
-        $(btn).on("click", function() {
-            $(btn).addClass("disabled");
-            $(btn).find(".spinner").removeClass("d-none");
-            $.ajax({
-              url: $(btn).data("test-url"),
-              beforeSend: function (xhr, settings) {
-                xhr.setRequestHeader("X-CSRFToken", "{{ csrf_token }}");
-              },
-              dataType: 'json',
-              type: "POST",
-              success: function (data) {
-                $(btn).removeClass("disabled");
-                $(btn).find(".spinner").addClass("d-none");
-              },
-              error: function (data) {
-                $(btn).removeClass("disabled");
-                $(btn).find(".spinner").addClass("d-none");
-              }
-            });
-        });
-      });
-      $(".os-shutdown-button").each(function(i, btn) {
-        $(btn).on("click", function() {
-            if ($(btn).attr("id") == 'button-reboot-confirm') {
-              var origButton = $("#button-reboot")
-              $("#rebootMessageRow").show();
-              $("#shutdownMessageRow").hide();
-            } else {
-              var origButton = $("#button-shutdown")
-              $("#shutdownMessageRow").show();
-              $("#rebootMessageRow").hide();
-            }
-            origButton.addClass("disabled");
-            origButton.find(".spinner").removeClass("d-none");
-            $.ajax({
-              url: origButton.data("shutdown-url"),
-              beforeSend: function (xhr, settings) {
-                xhr.setRequestHeader("X-CSRFToken", "{{ csrf_token }}");
-              },
-              dataType: 'json',
-              type: "POST",
-              success: function (data) {
-                origButton.removeClass("disabled");
-                origButton.find(".spinner").addClass("d-none");
-              },
-              error: function (data) {
-                origButton.removeClass("disabled");
-                origButton.find(".spinner").addClass("d-none");
-              }
-            });
-        });
-      });
-    });
-  </script>
+</div>
+<div id="system-messages" data-failed="{% trans 'The request failed. Please try again.' %}" data-search-failed="{% trans 'Could not search for places. Please try again.' %}" data-no-results="{% trans 'No places found.' %}" data-choose="{% trans 'Choose a place' %}" data-testing="{% trans 'Testing hardware...' %}" data-tested="{% trans 'Hardware test complete.' %}"></div>
 {% endblock %}
+{% block scripts %}<script src="{% static 'nabweb/redesign/system.js' %}" defer></script>{% endblock %}

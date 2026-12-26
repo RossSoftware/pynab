@@ -95,11 +95,10 @@ sudo ./venv/bin/pytest
 sudo ./venv/bin/python manage.py start_all
 ```
 
-The redesigned Home, Services and Warren pages use the Bootstrap 5 base and
-local assets in `nabweb/static/nabweb/redesign/`. System and NFC still use the
-Bootstrap 4 base; keep the two separate while those pages are converted.
-Services provides Mastodon settings and, until System is redesigned, shared
-location and time zone settings. Language settings remain accessible from Home.
+The redesigned Home, Services, Warren and System pages use the Bootstrap 5
+base and local assets in `nabweb/static/nabweb/redesign/`. NFC still uses the
+Bootstrap 4 base; keep the two separate while it is converted. Shared location,
+time zone and language settings are available in System.
 
 Before committing your code, make sure the style is conforming by running pre-commit
 ```

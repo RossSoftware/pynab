@@ -25,6 +25,7 @@ from nabweb.views import (
     NabWebRfidResetView,
     NabWebRfidView,
     NabWebRfidWriteView,
+    NabWebShutdownView,
     NabWebSytemInfoView,
     RfidCanceled,
     is_response,
@@ -324,6 +325,7 @@ class TestRabbitIdentity(TestCase):
                 "query_gestalt",
                 mock.AsyncMock(return_value={"status": "error"}),
             ),
+            mock.patch("nabweb.views.NabWarrend.signal_daemon"),
         ]
         for patcher in patchers:
             patcher.start()
@@ -407,6 +409,191 @@ class TestRabbitIdentity(TestCase):
             )
         self.assertTrue(response.context["hostname_form"].errors)
         self.assertIsNone(response.context["settings_message"])
+
+
+class TestSystemRedesign(TestCase):
+    def setUp(self):
+        TestRabbitIdentity.setUp(self)
+
+    def test_unavailable_status_and_unknown_ssh_are_not_reported_as_off(self):
+        config = LocaleConfig.load()
+        config.locale = "en_US"
+        config.save()
+        response = self.client.get("/system-info/", {"section": "status"})
+        self.assertContains(response, "Can't reach nabd")
+        self.assertNotContains(response, "Not running")
+        response = self.client.get("/system-info/", {"section": "network"})
+        self.assertContains(response, "<dd>Unknown</dd>", html=True)
+
+    def test_sections_and_hardware_warning(self):
+        hardware = {
+            "model": "2022_NFC",
+            "sound_card": "tagtagtagsound",
+            "sound_input": False,
+            "rfid": False,
+            "left_ear_status": "broken",
+            "right_ear_status": "ok",
+        }
+        gestalt = {
+            "status": "ok",
+            "result": {
+                "hardware": hardware,
+                "uptime": 120,
+                "connections": 3,
+                "state": "idle",
+            },
+        }
+        with mock.patch.object(
+            NabWebSytemInfoView,
+            "query_gestalt",
+            mock.AsyncMock(return_value=gestalt),
+        ):
+            for section in (
+                "rabbit",
+                "network",
+                "updates",
+                "status",
+                "power",
+                "help",
+            ):
+                with self.subTest(section=section):
+                    response = self.client.get(
+                        "/system-info/", {"section": section}
+                    )
+                    self.assertEqual(response.status_code, 200)
+                    self.assertEqual(response.context["section"], section)
+                    self.assertTrue(response.context["hardware_attention"])
+            response = self.client.get("/system-info/", {"section": "status"})
+            self.assertContains(response, "broken")
+            self.assertContains(response, "tagtagtagsound")
+
+    @mock.patch(
+        "nabweb.views.NabWebView.notify_config_update",
+        new_callable=mock.AsyncMock,
+    )
+    @mock.patch("nabclockd.nabclockd.NabClockd.signal_daemon")
+    @mock.patch("nabweb.views.NabAirqualityd.signal_daemon")
+    @mock.patch("nabweb.views.NabWeatherd.signal_daemon")
+    @mock.patch.object(ClockSettingsView, "set_system_tz")
+    @mock.patch.object(ClockSettingsView, "get_system_tz", return_value="UTC")
+    def test_shared_settings_save(
+        self,
+        get_zone,
+        set_zone,
+        weather_signal,
+        air_signal,
+        clock_signal,
+        notify,
+    ):
+        location = {
+            "name": "L'Haÿ",
+            "country": "FR",
+            "lat": 48.8,
+            "lon": 2.3,
+        }
+        response = self.client.post(
+            "/system-info/?section=rabbit",
+            {
+                "action": "settings",
+                "name": "Clover",
+                "location": json.dumps(location),
+                "timezone": "Europe/Paris",
+                "locale": "en_US",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(RabbitConfig.load().name, "Clover")
+        self.assertEqual(WeatherConfig.load().location, location)
+        self.assertEqual(LocaleConfig.load().locale, "en_US")
+        set_zone.assert_called_once_with("Europe/Paris")
+        weather_signal.assert_called_once()
+        air_signal.assert_called_once()
+        clock_signal.assert_called_once()
+        notify.assert_awaited_once()
+
+    @mock.patch.object(ClockSettingsView, "set_system_tz")
+    @mock.patch.object(ClockSettingsView, "get_system_tz", return_value="UTC")
+    def test_invalid_settings_do_not_change_anything(self, get_zone, set_zone):
+        original = WeatherConfig.load().location
+        response = self.client.post(
+            "/system-info/?section=rabbit",
+            {
+                "action": "settings",
+                "name": "Clover",
+                "location": "{}",
+                "timezone": "Europe/Paris",
+                "locale": "en_US",
+            },
+        )
+        self.assertTrue(response.context["settings_form"].errors)
+        self.assertEqual(RabbitConfig.load().name, "")
+        self.assertEqual(WeatherConfig.load().location, original)
+        set_zone.assert_not_called()
+
+    @mock.patch.object(ClockSettingsView, "set_system_tz", side_effect=OSError)
+    @mock.patch.object(ClockSettingsView, "get_system_tz", return_value="UTC")
+    def test_timezone_error_leaves_settings_unsaved(self, get_zone, set_zone):
+        with self.assertLogs(level="ERROR"):
+            response = self.client.post(
+                "/system-info/?section=rabbit",
+                {
+                    "action": "settings",
+                    "name": "Clover",
+                    "location": "",
+                    "timezone": "Europe/Paris",
+                    "locale": "en_US",
+                },
+            )
+        self.assertTrue(response.context["settings_form"].errors)
+        self.assertEqual(RabbitConfig.load().name, "")
+
+
+class TestSafePowerFallback(TestCase):
+    @mock.patch("nabweb.views.subprocess.run")
+    @mock.patch.object(
+        NabWebShutdownView, "os_shutdown", new_callable=mock.AsyncMock
+    )
+    def test_fallback_only_for_definite_connection_refusal(
+        self, shutdown, run
+    ):
+        shutdown.return_value = {"status": "unavailable"}
+        response = self.client.post("/system-info/shutdown/reboot")
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()["direct"])
+        self.assertEqual(
+            run.call_args.args[0], ["/bin/systemctl", "--no-block", "reboot"]
+        )
+        run.reset_mock()
+        shutdown.return_value = {"status": "error", "message": "Timed out"}
+        response = self.client.post("/system-info/shutdown/shutdown")
+        self.assertEqual(response.status_code, 503)
+        run.assert_not_called()
+        response = self.client.post("/system-info/shutdown/invalid")
+        self.assertEqual(response.status_code, 400)
+        run.assert_not_called()
+
+    @mock.patch("nabweb.views.NabdConnection")
+    def test_refusal_after_connection_does_not_trigger_fallback(
+        self, connection
+    ):
+        connection.return_value.__aenter__ = mock.AsyncMock()
+        connection.return_value.__aexit__ = mock.AsyncMock()
+        view = NabWebShutdownView()
+        with mock.patch.object(
+            view,
+            "_do_os_shutdown",
+            mock.AsyncMock(side_effect=ConnectionRefusedError),
+        ), self.assertLogs(level="ERROR"):
+            result = asyncio.run(view.os_shutdown("reboot"))
+        self.assertEqual(result["status"], "error")
+
+    @mock.patch("nabweb.views.NabdConnection")
+    def test_connection_refusal_allows_direct_fallback(self, connection):
+        connection.return_value.__aenter__ = mock.AsyncMock(
+            side_effect=ConnectionRefusedError
+        )
+        result = asyncio.run(NabWebShutdownView().os_shutdown("reboot"))
+        self.assertEqual(result["status"], "unavailable")
 
 
 class TestHostsHostname(SimpleTestCase):

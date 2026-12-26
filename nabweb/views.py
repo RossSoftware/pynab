@@ -25,12 +25,19 @@ from django.utils import timezone, translation
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import to_language, to_locale
 from django.views.generic import View
+from meteofrance_api.client import Place
+from pytz import common_timezones
 
+from nabairqualityd.nabairqualityd import NabAirqualityd
 from nabclockd.models import Config as ClockConfig
+from nabclockd.views import SettingsView as ClockSettingsView
 from nabcommon import hardware, warren
 from nabcommon.nabservice import NabService
 from nabd.i18n import Config
 from nabwarrend.nabwarrend import NabWarrend
+from nabweatherd.models import Config as WeatherConfig
+from nabweatherd.nabweatherd import NabWeatherd
+from nabweatherd.views import parse_location
 
 from . import tag_pictures
 from .models import RabbitConfig, Tag, WarrenMember
@@ -899,6 +906,36 @@ class HostnameForm(forms.Form):
     )
 
 
+class RabbitSettingsForm(forms.Form):
+    name = forms.CharField(max_length=64, required=False)
+    location = forms.CharField(required=False)
+    timezone = forms.CharField()
+    locale = forms.ChoiceField()
+
+    def __init__(self, *args, current_timezone=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.current_timezone = current_timezone
+        self.fields["locale"].choices = [
+            (to_locale(language), label)
+            for language, label in settings.LANGUAGES
+        ]
+
+    def clean_location(self):
+        location = self.cleaned_data["location"]
+        if not location:
+            return None
+        try:
+            return parse_location(location)
+        except ValueError as error:
+            raise forms.ValidationError(_("Invalid location.")) from error
+
+    def clean_timezone(self):
+        zone = self.cleaned_data["timezone"]
+        if zone not in common_timezones and zone != self.current_timezone:
+            raise forms.ValidationError(_("Invalid time zone."))
+        return zone
+
+
 def update_hosts_hostname(old_hostname, new_hostname, path="/etc/hosts"):
     path = os.path.realpath(path)
     with open(path, encoding="utf-8") as hosts_file:
@@ -1009,11 +1046,179 @@ class NabWebSytemInfoView(BaseView):
         context["hostname_form"] = HostnameForm(
             initial={"hostname": context["os"]["hostname"]}
         )
+        section = self.request.GET.get("section", "")
+        sections = ("rabbit", "network", "updates", "status", "power", "help")
+        context["section"] = section if section in sections else "rabbit"
+        context["section_open"] = section in sections
+        weather = WeatherConfig.load()
+        zone = ClockSettingsView().get_system_tz()
+        context["weather"] = weather
+        context["timezone"] = zone
+        context["timezones"] = common_timezones
+        context["settings_form"] = RabbitSettingsForm(
+            initial={
+                "name": RabbitConfig.load().name,
+                "timezone": zone,
+                "locale": Config.load().locale,
+            },
+            current_timezone=zone,
+        )
+        context["hardware_attention"] = False
+        if gestalt.get("status") == "ok":
+            hardware_info = gestalt.get("result", {}).get("hardware", {})
+            context["hardware_attention"] = (
+                not hardware_info.get("model")
+                or not hardware_info.get("sound_card")
+                or not hardware_info.get("sound_input")
+                or not hardware_info.get("rfid")
+                or any(
+                    not hardware_info.get(ear)
+                    or "broken" in hardware_info[ear].lower()
+                    for ear in ("left_ear_status", "right_ear_status")
+                )
+            )
+        rabbit = RabbitConfig.load()
+        context["system_groups"] = [
+            {
+                "name": _("Set up"),
+                "items": [
+                    (
+                        "rabbit",
+                        _("Your rabbit"),
+                        "rabbit",
+                        "pink",
+                        rabbit.name or _("No name yet"),
+                    ),
+                    (
+                        "network",
+                        _("Network"),
+                        "wifi",
+                        "sky",
+                        context["os"]["hostname"],
+                    ),
+                ],
+            },
+            {
+                "name": _("Maintenance"),
+                "items": [
+                    (
+                        "updates",
+                        _("Updates"),
+                        "arrow-repeat",
+                        "lime",
+                        _("Software updates"),
+                    ),
+                    (
+                        "status",
+                        _("Status"),
+                        "cpu",
+                        "orange",
+                        (
+                            _("Can't reach nabd")
+                            if gestalt.get("status") != "ok"
+                            else (
+                                _("Check hardware")
+                                if context["hardware_attention"]
+                                else _("Hardware available")
+                            )
+                        ),
+                    ),
+                    (
+                        "power",
+                        _("Power"),
+                        "power",
+                        "pink",
+                        _("Restart or shut down"),
+                    ),
+                ],
+            },
+            {
+                "name": _("Support"),
+                "items": [
+                    (
+                        "help",
+                        _("Help"),
+                        "question-lg",
+                        "lime",
+                        _("Lights, voice and links"),
+                    ),
+                ],
+            },
+        ]
+        context["repositories"] = [
+            (key, GitInfo.NAMES[key]) for key in GitInfo.REPOSITORIES
+        ]
         return context
 
     def post(self, request, *args, **kwargs):
         action = request.POST.get("action")
-        if action == "name":
+        if action == "settings":
+            current_zone = ClockSettingsView().get_system_tz()
+            form = RabbitSettingsForm(
+                request.POST, current_timezone=current_zone
+            )
+            message = None
+            if form.is_valid():
+                data = form.cleaned_data
+                try:
+                    if data["timezone"] != current_zone:
+                        ClockSettingsView().set_system_tz(data["timezone"])
+                except (OSError, subprocess.SubprocessError):
+                    logging.exception("Could not change system time zone")
+                    form.add_error(
+                        "timezone", _("Could not change the time zone.")
+                    )
+                else:
+                    with transaction.atomic():
+                        rabbit = RabbitConfig.load()
+                        name_changed = rabbit.name != data["name"]
+                        rabbit.name = data["name"]
+                        rabbit.save(update_fields=["name"])
+                        weather = WeatherConfig.load()
+                        location = data["location"]
+                        location_changed = bool(
+                            location and location != weather.location
+                        )
+                        if location_changed:
+                            weather.location = location
+                            weather.location_user_friendly = str(
+                                Place(location)
+                            )
+                            weather.save(
+                                update_fields=[
+                                    "location",
+                                    "location_user_friendly",
+                                ]
+                            )
+                        config = Config.load()
+                        locale_changed = config.locale != data["locale"]
+                        config.locale = data["locale"]
+                        config.save(update_fields=["locale"])
+                    if name_changed:
+                        NabWarrend.signal_daemon()
+                    if location_changed:
+                        NabWeatherd.signal_daemon()
+                        NabAirqualityd.signal_daemon()
+                    if data["timezone"] != current_zone:
+                        from nabclockd.nabclockd import NabClockd
+
+                        NabClockd.signal_daemon()
+                    if locale_changed:
+                        asyncio.run(
+                            NabWebView().notify_config_update("nabd", "locale")
+                        )
+                        translation.activate(to_language(config.locale))
+                        request.LANGUAGE_CODE = translation.get_language()
+                    message = _("Settings saved.")
+            context = self.get_context()
+            context["section"] = "rabbit"
+            context["section_open"] = True
+            context["settings_form"] = form
+            if form.cleaned_data.get("location"):
+                context["selected_location"] = str(
+                    Place(form.cleaned_data["location"])
+                )
+        elif action == "name":
             form = RabbitNameForm(request.POST)
             if form.is_valid():
                 config = RabbitConfig.load()
@@ -1067,6 +1272,8 @@ class NabWebSytemInfoView(BaseView):
                         "if necessary."
                     )
             context = self.get_context()
+            context["section"] = "network"
+            context["section_open"] = True
             context["hostname_form"] = form
         else:
             return HttpResponseBadRequest("Unknown action.")
@@ -1098,6 +1305,13 @@ class NabWebHardwareTestView(View):
                     and "request_id" in packet
                     and packet["request_id"] == "test"
                 ):
+                    if packet.get("status") != "ok":
+                        return {
+                            "status": "error",
+                            "message": packet.get(
+                                "message", "Hardware test failed."
+                            ),
+                        }
                     return {"status": "ok", "result": packet}
         except asyncio.TimeoutError:
             return {
@@ -1302,7 +1516,11 @@ class NabWebUpgradeView(BaseView):
 class NabWebUpgradeRepositoryInfoView(View):
     def get(self, request, *args, **kwargs):
         repository = kwargs.get("repository")
+        if repository not in GitInfo.REPOSITORIES:
+            return JsonResponse({"status": "error"}, status=404)
         repo_info = GitInfo.get_repository_info(repository)
+        if request.GET.get("format") == "json":
+            return JsonResponse(repo_info)
         pynab_info = GitInfo.get_repository_info("pynab", cached=True)
         updatable = (
             pynab_info is not None
@@ -1350,18 +1568,23 @@ class NabWebUpgradeNowView(View):
     def post(self, request, *args, **kwargs):
         root_dir = GitInfo.get_root_dir()
         if root_dir is None:
-            return {
-                "status": "error",
-                "message": "Cannot locate Pynab installation from "
-                "OS systemd services.",
-            }
+            return JsonResponse(
+                {
+                    "status": "error",
+                    "message": "Cannot locate Pynab installation.",
+                },
+                status=500,
+            )
         try:
             self.root_owner = str(os.stat(root_dir).st_uid)
         except FileNotFoundError:
-            return {
-                "status": "error",
-                "message": "Pynab installation directory not found.",
-            }
+            return JsonResponse(
+                {
+                    "status": "error",
+                    "message": "Pynab installation directory not found.",
+                },
+                status=500,
+            )
         locked = (
             os.popen(
                 f"sudo -u \\#{self.root_owner} "
@@ -1403,7 +1626,26 @@ class NabWebShutdownView(View):
     SHUTDOWN_TIMEOUT = 30.0
 
     async def os_shutdown(self, mode):
-        return await NabdConnection.transaction(self._do_os_shutdown, mode)
+        connection = NabdConnection()
+        try:
+            await connection.__aenter__()
+        except ConnectionRefusedError:
+            return {"status": "unavailable"}
+        except (OSError, asyncio.TimeoutError):
+            logging.exception("Could not contact nabd for power action")
+            return {
+                "status": "error",
+                "message": "Could not contact nabd.",
+            }
+        try:
+            return await self._do_os_shutdown(
+                connection.reader, connection.writer, mode
+            )
+        except (OSError, ValueError):
+            logging.exception("Nabd power request failed")
+            return {"status": "error", "message": "Nabd power request failed."}
+        finally:
+            await connection.__aexit__(None, None, None)
 
     async def _do_os_shutdown(self, reader, writer, mode):
         try:
@@ -1424,6 +1666,13 @@ class NabWebShutdownView(View):
                     and "request_id" in packet
                     and packet["request_id"] == "shutdown"
                 ):
+                    if packet.get("status") != "ok":
+                        return {
+                            "status": "error",
+                            "message": packet.get(
+                                "message", "Power request failed."
+                            ),
+                        }
                     return {"status": "ok", "result": packet}
         except asyncio.TimeoutError:
             return {
@@ -1433,5 +1682,30 @@ class NabWebShutdownView(View):
 
     def post(self, request, *args, **kwargs):
         mode = kwargs.get("mode")
+        if mode not in ("reboot", "shutdown"):
+            return HttpResponseBadRequest("Invalid power action.")
         shutdown_result = asyncio.run(self.os_shutdown(mode))
-        return JsonResponse(shutdown_result)
+        if shutdown_result.get("status") == "unavailable":
+            try:
+                subprocess.run(
+                    [
+                        "/bin/systemctl",
+                        "--no-block",
+                        "reboot" if mode == "reboot" else "poweroff",
+                    ],
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                    timeout=10,
+                )
+            except (OSError, subprocess.SubprocessError):
+                logging.exception("Could not request system power action")
+                return JsonResponse(
+                    {"status": "error", "message": _("Power request failed.")},
+                    status=500,
+                )
+            return JsonResponse({"status": "ok", "direct": True})
+        return JsonResponse(
+            shutdown_result,
+            status=200 if shutdown_result.get("status") == "ok" else 503,
+        )
