@@ -10,6 +10,7 @@ from unittest import mock
 
 from django.http import JsonResponse
 from django.test import Client, SimpleTestCase, TestCase
+from django.utils import translation
 
 from nabclockd.models import Config as ClockConfig
 from nabclockd.views import SettingsView as ClockSettingsView
@@ -98,6 +99,16 @@ class TestView(TestCase):
         self.assertFalse("nabmastodond" in response.context["services"])
         self.assertTrue("current_locale" in response.context)
         self.assertEqual(response.context["current_locale"], "fr_FR")
+
+    @mock.patch(
+        "nabclockd.nabclockd.os.path.realpath",
+        return_value="/usr/share/zoneinfo/Europe/Paris",
+    )
+    @mock.patch("nabclockd.nabclockd.open", side_effect=FileNotFoundError)
+    def test_services_without_timezone_file(self, opened, realpath):
+        response = self.client.get("/services/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["timezone"], "Europe/Paris")
 
 
 class TestServicesRedesign(TestCase):
@@ -414,6 +425,16 @@ class TestRabbitIdentity(TestCase):
 class TestSystemRedesign(TestCase):
     def setUp(self):
         TestRabbitIdentity.setUp(self)
+
+    @mock.patch(
+        "nabclockd.nabclockd.os.path.realpath",
+        return_value="/usr/share/zoneinfo/Europe/Paris",
+    )
+    @mock.patch("nabclockd.nabclockd.open", side_effect=FileNotFoundError)
+    def test_system_without_timezone_file(self, opened, realpath):
+        response = self.client.get("/system-info/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["timezone"], "Europe/Paris")
 
     def test_unavailable_status_and_unknown_ssh_are_not_reported_as_off(self):
         config = LocaleConfig.load()
@@ -1055,7 +1076,8 @@ class TestRfidTagList(TestCase):
             karotz=self.KAROTZ,
             app="nabblockly",
         )
-        tag = NabWebRfidView.get_tags([])[0]
+        with translation.override("en"):
+            tag = NabWebRfidView.get_tags([])[0]
         self.assertEqual(tag["picture_name"], "NFC Tag Red")
         self.assertEqual(tag["description"], "Flatnanoz bordeaux")
         self.assertEqual(tag["app"], "nabblockly")

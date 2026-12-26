@@ -1,9 +1,42 @@
 import os
+from unittest import mock
 
 import pytest
-from django.test import Client, TestCase
+from django.test import Client, SimpleTestCase, TestCase
 
 from nabclockd.models import Config
+from nabclockd.nabclockd import NabClockd, get_system_timezone
+from nabclockd.views import SettingsView
+
+
+class TestSystemTimezone(SimpleTestCase):
+    def test_timezone_file_takes_precedence(self):
+        with mock.patch("builtins.open", mock.mock_open(read_data="UTC\n")):
+            self.assertEqual(get_system_timezone(), "UTC")
+
+    def test_missing_timezone_file_uses_localtime_for_view_and_daemon(self):
+        with mock.patch("builtins.open", side_effect=FileNotFoundError):
+            with mock.patch(
+                "nabclockd.nabclockd.os.path.realpath",
+                return_value="/usr/share/zoneinfo/Europe/Paris",
+            ):
+                self.assertEqual(
+                    SettingsView().get_system_tz(), "Europe/Paris"
+                )
+                self.assertEqual(
+                    object.__new__(NabClockd).get_system_tz(), "Europe/Paris"
+                )
+
+    def test_unrecognized_localtime_does_not_silently_return_utc(self):
+        with mock.patch("builtins.open", side_effect=FileNotFoundError):
+            with mock.patch(
+                "nabclockd.nabclockd.os.path.realpath",
+                return_value="/etc/localtime",
+            ):
+                with self.assertRaisesRegex(
+                    OSError, "Cannot determine time zone"
+                ):
+                    get_system_timezone()
 
 
 @pytest.mark.skipif(

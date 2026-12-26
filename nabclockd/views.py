@@ -9,7 +9,7 @@ from pytz import common_timezones
 
 from . import rfid_data
 from .models import Config
-from .nabclockd import NabClockd
+from .nabclockd import NabClockd, get_system_timezone
 
 
 class SettingsView(TemplateView):
@@ -92,8 +92,7 @@ class SettingsView(TemplateView):
         return (int(hour_str), int(min_str))
 
     def get_system_tz(self):
-        with open("/etc/timezone") as w:
-            return w.read().strip()
+        return get_system_timezone()
 
     def set_system_tz(self, tz):
         if tz != self.get_system_tz():

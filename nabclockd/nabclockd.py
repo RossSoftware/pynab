@@ -1,6 +1,7 @@
 import asyncio
 import datetime
 import logging
+import os
 import subprocess
 import sys
 from typing import List
@@ -11,6 +12,18 @@ from nabcommon import nabservice
 from nabcommon.typing import NabdPacket
 
 from . import rfid_data
+
+
+def get_system_timezone() -> str:
+    try:
+        with open("/etc/timezone") as timezone_file:
+            return timezone_file.read().strip()
+    except FileNotFoundError:
+        localtime = os.path.realpath("/etc/localtime", strict=True)
+        zoneinfo = "/usr/share/zoneinfo/"
+        if not localtime.startswith(zoneinfo):
+            raise OSError("Cannot determine time zone from /etc/localtime")
+        return localtime[len(zoneinfo) :]
 
 
 class NabClockd(nabservice.NabService):
@@ -266,8 +279,7 @@ class NabClockd(nabservice.NabService):
                 asyncio.get_event_loop().stop()
 
     def get_system_tz(self) -> str:
-        with open("/etc/timezone") as w:
-            return w.read().strip()
+        return get_system_timezone()
 
     async def process_nabd_packet(self, packet: NabdPacket) -> None:
         if (

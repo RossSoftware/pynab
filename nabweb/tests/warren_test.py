@@ -4,6 +4,7 @@ from unittest import mock
 from django.test import TestCase, TransactionTestCase
 from django.utils import timezone
 
+from nabd.i18n import Config as LocaleConfig
 from nabwarrend.nabwarrend import load_config, remember_members
 from nabweb.models import RabbitConfig, WarrenMember
 
@@ -78,6 +79,9 @@ class TestWarrenView(TestCase):
         )
 
     def test_nearby_warren_can_be_joined(self):
+        locale = LocaleConfig.load()
+        locale.locale = "en_US"
+        locale.save()
         config = RabbitConfig.load()
         config.name = "Rabbit"
         config.save()
