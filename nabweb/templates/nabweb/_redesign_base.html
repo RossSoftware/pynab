@@ -11,7 +11,7 @@
   <title>Nabaztag :: {% block subtitle %}{% endblock %}</title>
   <script src="{% static 'nabweb/redesign/theme.js' %}"></script>
 </head>
-<body data-state="offline">
+<body data-state="{% block body_state %}offline{% endblock %}">
 {% static 'nabweb/redesign/icons.svg' as icons %}
 <header class="topbar">
   <div class="topbar-inner">

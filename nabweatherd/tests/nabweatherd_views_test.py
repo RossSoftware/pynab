@@ -1,8 +1,10 @@
 import datetime
 import json
+from unittest import mock
 
 from django.http import JsonResponse
 from django.test import Client, TestCase
+from meteofrance_api.client import Place
 
 from nabweatherd.models import Config
 
@@ -29,6 +31,12 @@ class TestView(TestCase):
 
     def setUp(self):
         Config.load()
+        weather = mock.patch("nabweatherd.views.NabWeatherd.signal_daemon")
+        air = mock.patch("nabweatherd.views.NabAirqualityd.signal_daemon")
+        self.weather_signal = weather.start()
+        self.air_signal = air.start()
+        self.addCleanup(weather.stop)
+        self.addCleanup(air.stop)
 
     def test_get_settings(self):
         c = Client()
@@ -81,6 +89,40 @@ class TestView(TestCase):
         )
         self.assertEqual(config.next_performance_date, None)
         self.assertEqual(config.next_performance_type, None)
+        self.weather_signal.assert_called_once()
+        self.air_signal.assert_called_once()
+
+    @mock.patch("nabweatherd.views.MeteoFranceClient")
+    def test_search_and_save_location_with_apostrophe(self, client):
+        location = {
+            **self.PARIS_LOCATION,
+            "name": "L'Haÿ-les-Roses",
+            "admin": None,
+        }
+        client.return_value.search_places.return_value = [Place(location)]
+        results = self.client.get("/nabweatherd/settings", {"q": "Haÿ"}).json()
+        self.assertEqual(json.loads(results[0]["value"]), location)
+        response = self.client.post(
+            "/nabweatherd/settings", {"location": results[0]["value"]}
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(Config.load().location, location)
+        self.air_signal.assert_called_once()
+
+    def test_old_location_values_and_invalid_input(self):
+        old_value = repr({**self.PARIS_LOCATION, "name": "L'Haÿ-les-Roses"})
+        response = self.client.post(
+            "/nabweatherd/settings", {"location": old_value}
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(Config.load().location["name"], "L'Haÿ-les-Roses")
+        self.air_signal.reset_mock()
+        response = self.client.post(
+            "/nabweatherd/settings", {"location": '{"name": "bad"}'}
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(Config.load().location["name"], "L'Haÿ-les-Roses")
+        self.air_signal.assert_not_called()
 
     def test_forecast_today(self):
         c = Client()

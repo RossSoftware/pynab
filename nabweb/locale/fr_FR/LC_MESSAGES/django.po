@@ -16,6 +16,135 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
+msgid "Name your rabbit first"
+msgstr "Donnez d'abord un nom à votre lapin"
+
+msgid "Rabbits find each other by name and take turns in a Warren."
+msgstr "Dans une garenne, les lapins se trouvent par leur nom et parlent à tour de rôle."
+
+msgid "Warren isn't working"
+msgstr "La garenne ne fonctionne pas"
+
+msgid "Your rabbits cannot find each other right now. They may talk over each other."
+msgstr "Vos lapins ne peuvent pas se trouver pour le moment. Ils risquent de parler en même temps."
+
+msgid "Your Warren"
+msgstr "Votre garenne"
+
+msgid "Rabbits take turns speaking, and only one chimes the hour."
+msgstr "Les lapins parlent à tour de rôle et un seul annonce l'heure."
+
+msgid "Your rabbit is on its own"
+msgstr "Votre lapin est seul"
+
+msgid "In a Warren, rabbits take turns instead of talking over each other."
+msgstr "Dans une garenne, les lapins parlent à tour de rôle plutôt qu'en même temps."
+
+msgid "This rabbit"
+msgstr "Ce lapin"
+
+msgid "Coordinator"
+msgstr "Coordinateur"
+
+msgid "Last seen %(since)s ago"
+msgstr "Vu il y a %(since)s"
+
+msgid "Then come back to start or join a Warren."
+msgstr "Revenez ensuite pour créer ou rejoindre une garenne."
+
+msgid "Add a name"
+msgstr "Ajouter un nom"
+
+msgid "Warren service unavailable"
+msgstr "Service Garenne indisponible"
+
+msgid "Check the rabbit's status or restart it."
+msgstr "Vérifiez l'état du lapin ou redémarrez-le."
+
+msgid "Add another rabbit"
+msgstr "Ajouter un autre lapin"
+
+msgid "Open the Warren page on the other rabbit to join this Warren."
+msgstr "Ouvrez la page Garenne sur l'autre lapin pour rejoindre cette garenne."
+
+msgid "Not listed there?"
+msgstr "Elle n'apparaît pas ?"
+
+msgid "Enter this code on the other rabbit instead"
+msgstr "Saisissez plutôt ce code sur l'autre lapin"
+
+msgid "Copy"
+msgstr "Copier"
+
+msgid "Code copied."
+msgstr "Code copié."
+
+msgid "Select the code and copy it."
+msgstr "Sélectionnez le code et copiez-le."
+
+msgid "Taking turns"
+msgstr "Chacun son tour"
+
+msgid "The rabbits choose a coordinator themselves; another takes over if it goes offline."
+msgstr "Les lapins choisissent eux-mêmes un coordinateur ; un autre prend le relais s'il se déconnecte."
+
+msgid "Leave this Warren?"
+msgstr "Quitter cette garenne ?"
+
+msgid "Leave this Warren"
+msgstr "Quitter cette garenne"
+
+msgid "This rabbit goes back to working on its own."
+msgstr "Ce lapin fonctionnera de nouveau seul."
+
+msgid "Leave"
+msgstr "Quitter"
+
+msgid "Remove this away rabbit from the list?"
+msgstr "Retirer ce lapin absent de la liste ?"
+
+msgid "Remove an away rabbit from this list."
+msgstr "Retirer un lapin absent de cette liste."
+
+msgid "Remove"
+msgstr "Retirer"
+
+msgid "On your network"
+msgstr "Sur votre réseau"
+
+msgid "No other rabbits found yet. They need a name and must be on the same network."
+msgstr "Aucun autre lapin trouvé pour le moment. Ils doivent avoir un nom et être sur le même réseau."
+
+msgid "In a Warren together"
+msgstr "Dans la même garenne"
+
+msgid "Join them"
+msgstr "Les rejoindre"
+
+msgid "Not in a Warren"
+msgstr "Sans garenne"
+
+msgid "Start a new Warren"
+msgstr "Créer une garenne"
+
+msgid "Your other rabbits can then join it."
+msgstr "Vos autres lapins pourront la rejoindre."
+
+msgid "Start"
+msgstr "Créer"
+
+msgid "Join with a code"
+msgstr "Rejoindre avec un code"
+
+msgid "Find it on a rabbit that is already in a Warren."
+msgstr "Trouvez-le sur un lapin qui est déjà dans une garenne."
+
+msgid "Join"
+msgstr "Rejoindre"
+
+msgid "Rabbit removed from the list."
+msgstr "Lapin retiré de la liste."
+
 msgid "Main navigation"
 msgstr "Navigation principale"
 

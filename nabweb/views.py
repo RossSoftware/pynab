@@ -18,6 +18,7 @@ from django.apps import apps
 from django.conf import settings
 from django.core.cache import cache
 from django.core.validators import RegexValidator
+from django.db import transaction
 from django.http import HttpResponseBadRequest, JsonResponse
 from django.shortcuts import render
 from django.utils import timezone, translation
@@ -32,7 +33,7 @@ from nabd.i18n import Config
 from nabwarrend.nabwarrend import NabWarrend
 
 from . import tag_pictures
-from .models import RabbitConfig, Tag
+from .models import RabbitConfig, Tag, WarrenMember
 
 
 class NabdConnection:
@@ -783,12 +784,67 @@ class NabWebWarrenView(BaseView):
         except (OSError, asyncio.TimeoutError, ValueError):
             logging.warning("Could not query Warren daemon", exc_info=True)
             context["warren_error"] = True
+        peers = context.get("warren", {}).get("peers", [])
+        online = {
+            peer["id"]: peer
+            for peer in peers
+            if config.warren_group and peer["group"] == config.warren_group
+        }
+        members = [
+            {"id": peer["id"], "name": peer["name"], "online": True}
+            for peer in online.values()
+        ]
+        if config.warren_group:
+            for member in WarrenMember.objects.filter(
+                group=config.warren_group
+            ).order_by("name", "identity"):
+                if member.identity not in online and not any(
+                    peer["id"] == member.identity for peer in peers
+                ):
+                    members.append(
+                        {
+                            "id": member.identity,
+                            "name": member.name,
+                            "online": False,
+                            "last_seen": member.last_seen,
+                        }
+                    )
+        context["warren_members"] = members
+        nearby = {}
+        for peer in peers:
+            if peer["group"]:
+                nearby.setdefault(peer["group"], []).append(peer["name"])
+        context["nearby_warrens"] = [
+            {"group": group, "names": names} for group, names in nearby.items()
+        ]
         return context
 
     def post(self, request, *args, **kwargs):
         config = RabbitConfig.load()
         action = request.POST.get("action")
+        if action == "forget":
+            context = self.get_context()
+            if context.get("warren_error"):
+                return JsonResponse(
+                    {"status": "error", "message": "Warren is unavailable."},
+                    status=503,
+                )
+            identity = request.POST.get("identity", "")
+            if any(
+                peer["id"] == identity
+                for peer in context.get("warren", {}).get("peers", [])
+            ):
+                return HttpResponseBadRequest("Rabbit is still nearby.")
+            deleted = WarrenMember.objects.filter(
+                identity=identity, group=config.warren_group
+            ).delete()[0]
+            if not deleted:
+                return HttpResponseBadRequest("Unknown Warren member.")
+            context = self.get_context()
+            context["settings_message"] = _("Rabbit removed from the list.")
+            return render(request, self.template_name(), context=context)
         form = WarrenGroupForm(request.POST)
+        old_group = config.warren_group
         if action == "leave":
             config.warren_group = ""
         elif action == "create" and config.name:
@@ -801,7 +857,14 @@ class NabWebWarrenView(BaseView):
             config.warren_group = form.cleaned_data["group"].lower()
         else:
             return HttpResponseBadRequest("Invalid Warren action.")
-        config.save(update_fields=["warren_group"])
+        with transaction.atomic():
+            locked = RabbitConfig.objects.select_for_update().get(pk=config.pk)
+            if locked.warren_group != old_group:
+                return HttpResponseBadRequest("Warren settings changed.")
+            locked.warren_group = config.warren_group
+            locked.save(update_fields=["warren_group"])
+            if old_group != locked.warren_group:
+                WarrenMember.objects.filter(group=old_group).delete()
         NabWarrend.signal_daemon()
         context = self.get_context()
         context["settings_message"] = _("Warren settings saved.")

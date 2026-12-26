@@ -9,6 +9,13 @@ class RabbitConfig(SingletonModel):
     warren_group = models.CharField(max_length=32, blank=True, default="")
 
 
+class WarrenMember(models.Model):
+    identity = models.CharField(max_length=32, primary_key=True)
+    name = models.CharField(max_length=64)
+    group = models.CharField(max_length=32, db_index=True)
+    last_seen = models.DateTimeField()
+
+
 class Tag(models.Model):
     """
     A tag read or written from the NFC page, for the list of configured

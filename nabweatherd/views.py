@@ -1,10 +1,14 @@
+import ast
 import datetime
 import json
 
 from django.http import JsonResponse, QueryDict
 from django.shortcuts import render
+from django.utils.translation import gettext as _
 from django.views.generic import TemplateView
 from meteofrance_api.client import MeteoFranceClient, Place
+
+from nabairqualityd.nabairqualityd import NabAirqualityd
 
 from . import rfid_data
 from .models import Config, ScheduledMessage
@@ -29,7 +33,6 @@ class SettingsView(TemplateView):
         return context
 
     def get(self, request, *args, **kwargs):
-        json_item = {}
         json_places = []
         context = self.get_context_data(**kwargs)
         if "q" in request.GET:
@@ -37,33 +40,52 @@ class SettingsView(TemplateView):
             client = MeteoFranceClient()
             list_places = client.search_places(search_location)
             for one_place in list_places:
-                # correct bad json returned my MeteoFrance + admin is not
-                # always there
-                if "name" in one_place.raw_data:
-                    one_place.raw_data["name"] = one_place.raw_data[
-                        "name"
-                    ].replace("'", " ")
-                if "admin" in one_place.raw_data:
-                    one_place.raw_data["admin"] = one_place.raw_data[
-                        "admin"
-                    ].replace("'", " ")
-                json_item["value"] = str(one_place.raw_data)
-                json_item["text"] = one_place.__str__()
-                json_places.append(json_item)
-                json_item = {}
+                json_places.append(
+                    {
+                        "value": json.dumps(one_place.raw_data),
+                        "text": str(one_place),
+                    }
+                )
             return JsonResponse(json_places, status=200, safe=False)
         return render(request, SettingsView.template_name, context=context)
 
     def post(self, request, *args, **kwargs):
         config = Config.load()
+        location_changed = False
         if "location" in request.POST:
             location = request.POST["location"]
             if location != "":
-                location = location.replace("None", "''")
-                location = location.replace("'", '"')
-
-                location_json = json.loads(location)
+                try:
+                    try:
+                        location_json = json.loads(location)
+                    except json.JSONDecodeError:
+                        location_json = ast.literal_eval(location)
+                    if not isinstance(location_json, dict):
+                        raise ValueError("Location must be an object")
+                    json.dumps(location_json, allow_nan=False)
+                    if not all(
+                        isinstance(location_json.get(key), str)
+                        and location_json[key]
+                        for key in ("name", "country")
+                    ):
+                        raise ValueError(
+                            "Location must have a name and country"
+                        )
+                    for key, limit in (("lat", 90), ("lon", 180)):
+                        value = location_json.get(key)
+                        if (
+                            isinstance(value, bool)
+                            or not isinstance(value, (int, float))
+                            or not -limit <= value <= limit
+                        ):
+                            raise ValueError("Invalid coordinates")
+                except (ValueError, SyntaxError, TypeError):
+                    return JsonResponse(
+                        {"status": "error", "message": _("Invalid location.")},
+                        status=400,
+                    )
                 location_place = Place(location_json)
+                location_changed = config.location != location_json
                 config.location = location_json
                 config.location_user_friendly = location_place.__str__()
 
@@ -81,6 +103,8 @@ class SettingsView(TemplateView):
 
         config.save()
         NabWeatherd.signal_daemon()
+        if location_changed:
+            NabAirqualityd.signal_daemon()
         context = self.get_context_data(**kwargs)
         return render(request, SettingsView.template_name, context=context)
 

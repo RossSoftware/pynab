@@ -1,51 +1,75 @@
-{% extends 'nabweb/_base.html' %}
-{% load i18n %}
+{% extends 'nabweb/_redesign_base.html' %}
+{% load static i18n %}
 {% block subtitle %}{% trans "Warren" %}{% endblock %}
+{% block body_state %}idle{% endblock %}
 {% block content %}
-<div class="row justify-content-center">
-  <div class="col-xl-8 col-lg-10 mb-3">
-    <div class="card">
-      <div class="card-header"><h5>{% trans "Warren" %}</h5></div>
-      <div class="card-body">
-        {% if settings_message %}<div class="alert alert-success">{{ settings_message }}</div>{% endif %}
-        {% if not rabbit.name %}
-        <div class="alert alert-info">{% trans "Set a friendly name on System Information to discover other rabbits." %}</div>
-        {% endif %}
-        {% if warren_error %}
-        <div class="alert alert-warning">{% trans "Warren service unavailable. Discovery and coordination are not active." %}</div>
-        {% endif %}
-        <h6>{% trans "Rabbits" %}</h6>
-        <ul>
-          <li>{{ rabbit.name|default:"—" }} ({% trans "this rabbit" %})</li>
-          {% for peer in warren.peers %}
-          <li>{{ peer.name }}
-            {% if rabbit.warren_group and peer.group == rabbit.warren_group %}({% trans "in this Warren" %}){% endif %}
-            {% if peer.id == warren.coordinator %}({% trans "coordinator" %}){% endif %}
-          </li>
-          {% endfor %}
-        </ul>
-        {% if warren.coordinator == warren.id and warren.id %}<p>{% trans "This rabbit is the coordinator." %}</p>{% endif %}
-        {% if rabbit.warren_group %}
-        <p>{% trans "Warren code:" %} <code>{{ rabbit.warren_group }}</code></p>
-        <form method="post">{% csrf_token %}<button class="btn btn-secondary" name="action" value="leave">{% trans "Leave Warren" %}</button></form>
-        {% else %}
-        <p>{% trans "Create a Warren or join one using its code. Share the code with the other rabbits." %}</p>
-        {% if rabbit.name %}
-        <form method="post">{% csrf_token %}<button class="btn btn-primary" name="action" value="create">{% trans "Create Warren" %}</button></form>
-        <hr>
-        <form method="post">
-          {% csrf_token %}
-          <div class="form-group">
-            <label for="id_group">{% trans "Warren code" %}</label>
-            <input class="form-control" id="id_group" name="group" maxlength="32" required value="{{ group_form.group.value|default_if_none:'' }}">
-            {% for error in group_form.group.errors %}<div class="text-danger" role="alert">{{ error }}</div>{% endfor %}
-          </div>
-          <button class="btn btn-primary" name="action" value="join">{% trans "Join Warren" %}</button>
-        </form>
-        {% endif %}
-        {% endif %}
-      </div>
-    </div>
+{% static 'nabweb/redesign/icons.svg' as icons %}
+{% if settings_message %}<div class="alert alert-success" role="status">{{ settings_message }}</div>{% endif %}
+<section class="stage warren-stage">
+  <div class="stage-text">
+    {% if not rabbit.name %}
+    <h1>{% trans "Name your rabbit first" %}</h1>
+    <p>{% trans "Rabbits find each other by name and take turns in a Warren." %}</p>
+    {% elif warren_error %}
+    <h1>{% trans "Warren isn't working" %}</h1>
+    <p>{% trans "Your rabbits cannot find each other right now. They may talk over each other." %}</p>
+    {% elif rabbit.warren_group %}
+    <h1>{% trans "Your Warren" %}</h1>
+    <p>{% trans "Rabbits take turns speaking, and only one chimes the hour." %}</p>
+    {% else %}
+    <h1>{% trans "Your rabbit is on its own" %}</h1>
+    <p>{% trans "In a Warren, rabbits take turns instead of talking over each other." %}</p>
+    {% endif %}
   </div>
+  <ul class="rabbits">
+    <li><svg class="mini" viewBox="-19 14 338 338" aria-hidden="true" fill="#fff"><use href="{{ icons }}#i-rabbit"></use></svg>
+      <strong>{{ rabbit.name|default:"—" }}</strong><span>{% trans "This rabbit" %}</span>
+      {% if warren.id and warren.coordinator == warren.id %}<span class="role">{% trans "Coordinator" %}</span>{% endif %}
+    </li>
+    {% for member in warren_members %}
+    <li{% if not member.online %} class="away"{% endif %}>
+      <svg class="mini" viewBox="-19 14 338 338" aria-hidden="true" fill="#fff"><use href="{{ icons }}#i-rabbit"></use></svg>
+      <strong>{{ member.name }}</strong>
+      {% if member.online %}
+        {% if member.id == warren.coordinator %}<span class="role">{% trans "Coordinator" %}</span>{% endif %}
+      {% elif member.last_seen %}
+        <span>{% blocktrans with since=member.last_seen|timesince %}Last seen {{ since }} ago{% endblocktrans %}</span>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+<div class="cards">
+{% if not rabbit.name %}
+  <section class="sheet"><div class="row-set"><div><span class="label">{% trans "Give your rabbit a name" %}</span><span class="hint">{% trans "Then come back to start or join a Warren." %}</span></div><a class="btn btn-primary" href="/system-info/#id_name">{% trans "Add a name" %}</a></div></section>
+{% elif warren_error %}
+  <section class="sheet"><div class="row-set"><div><span class="label">{% trans "Warren service unavailable" %}</span><span class="hint">{% trans "Check the rabbit's status or restart it." %}</span></div><a class="btn btn-primary" href="/system-info/">{% trans "System" %}</a></div></section>
+{% elif rabbit.warren_group %}
+  <section class="sheet">
+    <div class="row-set stack"><h2>{% trans "Add another rabbit" %}</h2><p class="mb-0">{% trans "Open the Warren page on the other rabbit to join this Warren." %}</p></div>
+    <details class="row-set stack"><summary>{% trans "Not listed there?" %}</summary><label class="hint my-2" for="warren-code">{% trans "Enter this code on the other rabbit instead" %}</label><div class="code"><input class="form-control wide" id="warren-code" readonly value="{{ rabbit.warren_group }}"><button type="button" class="btn btn-plain" id="copy-code">{% trans "Copy" %}</button></div><span id="copy-result" class="hint" role="status" data-copied="{% trans 'Code copied.' %}" data-failed="{% trans 'Select the code and copy it.' %}"></span></details>
+  </section>
+  <section class="sheet">
+    <div class="row-set stack"><h2>{% trans "Taking turns" %}</h2><p class="mb-0">{% trans "The rabbits choose a coordinator themselves; another takes over if it goes offline." %}</p></div>
+    <form method="post" class="row-set" data-confirm="{% trans 'Leave this Warren?' %}">{% csrf_token %}<div><span class="label">{% trans "Leave this Warren" %}</span><span class="hint">{% trans "This rabbit goes back to working on its own." %}</span></div><button class="btn btn-plain" name="action" value="leave">{% trans "Leave" %}</button></form>
+    {% for member in warren_members %}{% if not member.online %}
+    <form method="post" class="row-set" data-confirm="{% trans 'Remove this away rabbit from the list?' %}">{% csrf_token %}<input type="hidden" name="identity" value="{{ member.id }}"><div><span class="label">{{ member.name }}</span><span class="hint">{% trans "Remove an away rabbit from this list." %}</span></div><button class="btn btn-plain" name="action" value="forget">{% trans "Remove" %}</button></form>
+    {% endif %}{% endfor %}
+  </section>
+{% else %}
+  <section class="sheet"><div class="row-set stack"><h2>{% trans "On your network" %}</h2>
+    {% if not warren.peers %}<p class="mb-0">{% trans "No other rabbits found yet. They need a name and must be on the same network." %}</p>{% endif %}
+    </div>
+    {% for nearby in nearby_warrens %}
+    <form method="post" class="row-set">{% csrf_token %}<input type="hidden" name="group" value="{{ nearby.group }}"><div><span class="label">{{ nearby.names|join:", " }}</span><span class="hint">{% trans "In a Warren together" %}</span></div><button class="btn btn-primary" name="action" value="join">{% trans "Join them" %}</button></form>
+    {% endfor %}
+    {% for peer in warren.peers %}{% if not peer.group %}<div class="row-set"><span>{{ peer.name }}</span><span class="quiet">{% trans "Not in a Warren" %}</span></div>{% endif %}{% endfor %}
+  </section>
+  <section class="sheet">
+    <form method="post" class="row-set">{% csrf_token %}<div><span class="label">{% trans "Start a new Warren" %}</span><span class="hint">{% trans "Your other rabbits can then join it." %}</span></div><button class="btn btn-primary" name="action" value="create">{% trans "Start" %}</button></form>
+    <form method="post">{% csrf_token %}<details class="row-set stack"{% if group_form.errors %} open{% endif %}><summary>{% trans "Join with a code" %}</summary><label class="hint my-2" for="id_group">{% trans "Find it on a rabbit that is already in a Warren." %}</label><div class="code"><input class="form-control wide" id="id_group" name="group" maxlength="32" required value="{{ group_form.group.value|default_if_none:'' }}"><button class="btn btn-plain" name="action" value="join">{% trans "Join" %}</button></div>{% for error in group_form.group.errors %}<p class="error" role="alert">{{ error }}</p>{% endfor %}</details></form>
+  </section>
+{% endif %}
 </div>
 {% endblock %}
+{% block scripts %}<script src="{% static 'nabweb/redesign/warren.js' %}" defer></script>{% endblock %}

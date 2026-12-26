@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from typing import Dict
 
 from asgiref.sync import sync_to_async
+from django.db import DatabaseError
 
 from nabcommon import nabservice, settings
 
@@ -20,6 +21,7 @@ DISCOVERY_PORT = int(os.getenv("NABWARREND_DISCOVERY_PORT", "10544"))
 LOCAL_PORT = int(os.getenv("NABWARREND_LOCAL_PORT", "10545"))
 HEARTBEAT = 5
 PEER_TIMEOUT = 20
+MEMBER_SAVE_INTERVAL = 30
 COLLECTION_TIME = 5
 DECISION_TIMEOUT = 9
 LEASE_TIME = 15
@@ -60,6 +62,35 @@ def load_config():
     return config.name, identity, config.warren_group
 
 
+@sync_to_async
+def remember_members(group, peers):
+    from django.db import transaction
+    from django.utils import timezone
+
+    from nabweb.models import RabbitConfig, WarrenMember
+
+    with transaction.atomic():
+        RabbitConfig.load()
+        current = RabbitConfig.objects.select_for_update().get(pk=1)
+        if current.warren_group != group:
+            return
+        now = timezone.now()
+        for identity, name, peer_group in peers:
+            if peer_group == group:
+                WarrenMember.objects.update_or_create(
+                    identity=identity,
+                    defaults={
+                        "name": name,
+                        "group": group,
+                        "last_seen": now,
+                    },
+                )
+            else:
+                WarrenMember.objects.filter(
+                    identity=identity, group=group
+                ).delete()
+
+
 class DiscoveryProtocol(asyncio.DatagramProtocol):
     def __init__(self, service):
         self.service = service
@@ -80,6 +111,7 @@ class NabWarrend(nabservice.NabService):
         self.identity = ""
         self.group = ""
         self.peers = {}
+        self.saved_peers = {}
         self.transport = None
         self.server = None
         self.stopped = asyncio.Event()
@@ -87,6 +119,7 @@ class NabWarrend(nabservice.NabService):
         self.collections = {}
         self.decisions = {}
         self.tasks = set()
+        self.member_save_task = None
         self.config_lock = asyncio.Lock()
         self.lease = None
         self.waiting = collections.OrderedDict()
@@ -122,6 +155,7 @@ class NabWarrend(nabservice.NabService):
             self.announce()
             return
         self.peers.clear()
+        self.saved_peers.clear()
         self.collections.clear()
         self.decisions.clear()
         for task in self.tasks.copy():
@@ -189,6 +223,47 @@ class NabWarrend(nabservice.NabService):
             for key, value in self.decisions.items()
             if now - value[1] < 300
         }
+
+    async def save_members(self):
+        if not self.group:
+            self.saved_peers.clear()
+            return
+        now = time.monotonic()
+        self.saved_peers = {
+            identity: saved
+            for identity, saved in self.saved_peers.items()
+            if identity in self.peers
+        }
+        changed = []
+        for identity, peer in self.peers.items():
+            saved = self.saved_peers.get(identity)
+            details = (peer["name"], peer["group"])
+            if (
+                saved is None
+                or saved[:2] != details
+                or now - saved[2] >= MEMBER_SAVE_INTERVAL
+            ):
+                changed.append((identity, *details))
+        if changed:
+            group = self.group
+            await remember_members(group, changed)
+            if self.group != group:
+                return
+            for identity, name, group in changed:
+                self.saved_peers[identity] = (name, group, now)
+
+    async def save_members_safely(self):
+        try:
+            await self.save_members()
+        except DatabaseError:
+            logging.exception("Could not save Warren members")
+
+    def schedule_member_save(self):
+        if self.member_save_task and not self.member_save_task.done():
+            return
+        self.member_save_task = asyncio.create_task(self.save_members_safely())
+        self.tasks.add(self.member_save_task)
+        self.member_save_task.add_done_callback(self.tasks.discard)
 
     def coordinator(self):
         self.expire()
@@ -587,6 +662,7 @@ class NabWarrend(nabservice.NabService):
                     await self.reload_config()
                 if self.transport:
                     self.expire()
+                    self.schedule_member_save()
                     self.announce()
                 try:
                     await asyncio.wait_for(self.stopped.wait(), HEARTBEAT)

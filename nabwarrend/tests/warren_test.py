@@ -74,6 +74,41 @@ class WarrenTest(unittest.IsolatedAsyncioTestCase):
         first.expire()
         self.assertNotIn(second.identity, first.peers)
 
+    async def test_member_save_does_not_block_or_overlap(self):
+        first, _ = self.nodes
+        started = asyncio.Event()
+        finish = asyncio.Event()
+
+        async def slow_save():
+            started.set()
+            await finish.wait()
+
+        with mock.patch.object(
+            first, "save_members", side_effect=slow_save
+        ) as save:
+            first.schedule_member_save()
+            await started.wait()
+            first.schedule_member_save()
+            self.assertEqual(save.call_count, 1)
+            self.assertFalse(first.member_save_task.done())
+            finish.set()
+            await first.member_save_task
+            first.schedule_member_save()
+            await first.member_save_task
+            self.assertEqual(save.call_count, 2)
+
+    async def test_member_save_failure_is_logged(self):
+        first, _ = self.nodes
+        with mock.patch.object(
+            first,
+            "save_members",
+            new_callable=mock.AsyncMock,
+            side_effect=nabwarrend.DatabaseError("database unavailable"),
+        ), self.assertLogs(level="ERROR") as logs:
+            first.schedule_member_save()
+            await first.member_save_task
+        self.assertIn("Could not save Warren members", logs.output[0])
+
     async def test_one_hourly_chime_and_duplicate_requests(self):
         first, second = self.nodes
         slot = int(time.time() // 60)
