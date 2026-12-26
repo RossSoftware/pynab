@@ -1,654 +1,97 @@
-{% extends 'nabweb/_base.html' %}
-{% load i18n %}
-{% load duration_filter %}
-{% block subtitle %}{% trans "NFC" %}{% endblock %}
+{% extends 'nabweb/_redesign_base.html' %}
+{% load static i18n %}
+{% block subtitle %}{% trans "NFC tags" %}{% endblock %}
+{% block body_state %}idle{% endblock %}
 {% block content %}
-  <div class="modal" tabindex="-1" role="dialog" id="foreignDataWarningModal">
-    <div class="modal-dialog modal-dialog-centered" role="document">
-      <div class="modal-content">
-        <div class="modal-header">
-          <h5 class="modal-title">{% trans "Tag with foreign data" %}</h5>
-        </div>
-        <div class="modal-body">
-          {% trans "This tag has foreign data. Are you sure you want to replace this data?" %}
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-danger confirmed-write-button" data-dismiss="modal">{% trans "Yes" %}</button>
-          <button type="button" class="btn btn-secondary" data-dismiss="modal">{% trans "No" %}</button>
-        </div>
+{% static 'nabweb/redesign/icons.svg' as icons %}
+<h1 class="mb-4">{% trans "NFC tags" %}</h1>
+<div class="split" id="nfc" data-open="{% if setup or tag_open %}true{% else %}false{% endif %}"
+  data-setup="{% if setup %}true{% else %}false{% endif %}"
+  data-available="{% if rfid_support.status == 'ok' and rfid_support.available %}true{% else %}false{% endif %}"
+  data-preset="{{ preset_app }}" data-expected-uid="{{ expected_uid }}"
+  data-read-url="{% url 'rfid.read' %}" data-write-url="{% url 'rfid.write' %}" data-cancel-url="{% url 'rfid.cancel' %}"
+  data-failed="{% trans 'The request failed. Please try again.' %}"
+  data-unavailable="{% trans 'The tag reader is unavailable, or nabd cannot be reached.' %}"
+  data-unknown-app="{% trans 'This tag uses an unavailable application. Choose an action before saving.' %}"
+  data-timeout="{% trans 'No tag was detected.' %}"
+  data-removed="{% trans 'The tag was removed too early: try again, and leave it under the nose until the confirmation.' %}"
+  data-other="{% trans 'This is another tag. Please use the tag you selected.' %}"
+  data-unsupported="{% trans 'Only Violet and Karotz tags can be reset' %}"
+  data-locked="{% trans 'This tag is locked and cannot be changed.' %}"
+  data-unknown="{% trans 'This type of tag is not supported.' %}"
+  data-readonly="{% trans 'This tag is read-only. You can inspect it, but cannot change it.' %}"
+  data-foreign="{% trans 'This tag already has other data. Saving will replace it.' %}"
+  data-foreign-confirm="{% trans 'Replace the existing data on this tag?' %}"
+  data-reset-confirm="{% trans 'Erase this tag? You will need to hold it under the nose.' %}"
+  data-forget-confirm="{% trans 'Remove this tag from the list? The tag itself will keep working.' %}"
+  data-saving="{% trans 'Saving to the tag...' %}"
+  data-hold-again="{% trans 'Hold the same tag under its nose again.' %}"
+  data-choose-action="{% trans 'Choose an action before saving.' %}"
+  data-erasing="{% trans 'Hold the selected tag under the nose until it is erased.' %}"
+  data-options-failed="{% trans 'Could not load the tag settings. Please try again.' %}"
+  data-not-recorded="{% trans 'The tag was written, but could not be saved in My tags. Check the logs.' %}"
+  data-write-uncertain="{% trans 'Could not confirm whether the tag was written. Its action settings may not be saved. Scan it again before retrying.' %}"
+  data-erase-uncertain="{% trans 'Could not confirm whether the tag was erased. Scan it again to check.' %}"
+  data-config-failed="{% trans 'The tag was written, but its action settings could not be saved. Retry before using it.' %}"
+  data-written="{% trans 'The tag is ready. Hold it under the nose to try it.' %}"
+  data-name-saved="{% trans 'Name saved.' %}"
+  data-invalid-url="{% trans 'Enter a full address starting with http:// or https://.' %}"
+  data-invalid-event="{% trans 'Enter an event name with no spaces.' %}">
+  {% csrf_token %}
+  <nav class="list" aria-label="{% trans 'NFC tags' %}">
+    <a class="btn btn-primary w-100 mb-3" href="/rfid/?setup=1"{% if setup %} aria-current="page"{% endif %}>{% trans "Set up a tag" %}</a>
+    <h2 class="group-name">{% trans "My tags" %}</h2>
+    {% for tag in tags %}
+    <a class="service tag-list-item" href="/rfid/?tag={{ tag.uid|urlencode }}" data-uid="{{ tag.uid }}" data-name="{{ tag.name }}"{% if not setup and selected_tag.uid == tag.uid %} aria-current="page"{% endif %}>
+      <img src="{% static 'nabweb/ztamps/' %}{{ tag.picture }}.jpg" alt="">
+      <div><strong>{{ tag.name|default:tag.picture_name|default:tag.uid }}</strong><small>{% if tag.app %}{% trans tag.app %}{% else %}{% trans "None" %}{% endif %}</small></div>
+      <svg class="icon chev" aria-hidden="true"><use href="{{ icons }}#i-chevron-right"></use></svg>
+    </a>
+    {% empty %}<p class="quiet mx-3">{% trans "Tags you set up here will be listed here." %}</p>{% endfor %}
+  </nav>
+  <div>
+    <a class="back" href="/rfid/">{% trans "My tags" %}</a>
+    <section class="sheet">
+      {% if setup %}
+      <header><h2>{% trans "Set up a tag" %}</h2><ol class="steps"><li data-step="scan" aria-current="step">{% trans "Scan" %}</li><li data-step="choose">{% trans "Choose" %}</li><li data-step="save">{% trans "Save" %}</li></ol></header>
+      <div class="row-set stack"><div class="notice" id="nfc-notice" role="status" hidden></div></div>
+      <div id="scan-panel">
+        <div class="row-set stack" id="scan-visual"><div class="scan"><div><h2 id="scan-title">{% trans "Hold a tag under its nose" %}</h2><p>{% trans "Your rabbit's nose is red while it's looking for a tag." %}</p></div><svg viewBox="-19 14 338 338" aria-hidden="true"><use href="{{ icons }}#i-rabbit" fill="#fff"></use><circle cx="150" cy="197" r="13" fill="#ff1f10"></circle></svg></div></div>
+        <div class="row-set"><span class="quiet">{% trans "Works with Violet ztamp:s, nano:ztags and supported NFC tags." %}</span><div class="buttons"><button type="button" class="btn btn-plain" id="cancel-wait" hidden>{% trans "Cancel" %}</button><button type="button" class="btn btn-primary" id="scan-again" hidden>{% trans "Try again" %}</button></div></div>
       </div>
-    </div>
+      <form id="tag-setup" hidden>
+        <fieldset id="setup-fields">
+          <div class="row-set tag-id"><img id="chosen-picture" src="{% static 'nabweb/ztamps/255.jpg' %}" alt=""><div class="grow"><label for="new-tag-name">{% trans "Name" %}</label><input class="form-control" id="new-tag-name" name="name" maxlength="64" autocomplete="off" placeholder="{% trans 'Name this tag' %}"><p class="hint mt-1 mb-0"><span id="picture-name"></span> <button type="button" class="btn btn-link inline" id="picture-toggle" aria-expanded="false">{% trans "Change picture" %}</button></p></div></div>
+          <div class="pictures" id="pictures" hidden>
+            <h3>{% trans "Unknown" %}</h3><div class="thumbs"><button type="button" data-picture="{{ unknown_picture }}" data-name="{% trans 'Unknown' %}" aria-label="{% trans 'Unknown' %}"><img src="{% static 'nabweb/ztamps/255.jpg' %}" alt=""></button></div>
+            {% for collection, pictures in tag_collections %}<h3>{{ collection }}</h3><div class="thumbs">{% for picture, name in pictures %}<button type="button" data-picture="{{ picture }}" data-name="{{ name }}" aria-label="{{ name }}" title="{{ name }}"><img src="{% static 'nabweb/ztamps/' %}{{ picture }}.jpg" alt="" loading="lazy"></button>{% endfor %}</div>{% endfor %}
+          </div>
+          <div class="row-set stack"><h2 id="apps-label">{% trans "When your rabbit sees this tag" %}</h2><div class="apps" role="radiogroup" aria-labelledby="apps-label">
+            {% for service in rfid_services %}<label class="app" style="--c:var(--{{ service.color }})"><input class="visually-hidden" type="radio" name="app" value="{{ service.app }}"><svg class="icon" aria-hidden="true"><use href="{{ icons }}#i-{{ service.icon }}"></use></svg><span>{% trans service.name %}</span></label>{% endfor %}
+            <label class="app" style="--c:var(--track)"><input class="visually-hidden" type="radio" name="app" value="255"><svg class="icon" aria-hidden="true"><use href="{{ icons }}#i-tag"></use></svg><span>{% trans "Nothing" %}</span></label>
+          </div></div>
+          <div id="tag-options" class="tag-options"></div><div class="row-set" id="options-retry-row" hidden><span></span><button type="button" class="btn btn-plain" id="retry-options">{% trans "Try again" %}</button></div>
+        </fieldset>
+        <div class="row-set"><button type="button" class="btn btn-plain" id="scan-other">{% trans "Scan another tag" %}</button><button class="btn btn-primary" id="save-tag" disabled>{% trans "Save to tag" %}</button></div>
+      </form>
+      <div id="tag-done" hidden><div class="row-set"><a class="btn btn-plain" href="/rfid/?setup=1">{% trans "Set up another tag" %}</a><div class="buttons"><button type="button" class="btn btn-plain" id="retry-config" hidden>{% trans "Retry saving settings" %}</button><a class="btn btn-primary" id="done-link" href="/rfid/">{% trans "Done" %}</a></div></div></div>
+      {% elif selected_tag %}
+      <header class="tag-head"><img src="{% static 'nabweb/ztamps/' %}{{ selected_tag.picture }}.jpg" alt=""><div><h2>{{ selected_tag.name|default:selected_tag.picture_name|default:selected_tag.uid }}</h2><p>{% if selected_tag.app %}{% trans selected_tag.app %}{% else %}{% trans "None" %}{% endif %}</p></div></header>
+      <div id="tag-detail" data-url="{% url 'rfid.tag' selected_tag.uid %}" data-reset-url="{% url 'rfid.reset' selected_tag.uid %}">
+        <form id="rename-tag"><div class="row-set"><label for="tag-name">{% trans "Name" %}</label><input class="form-control" id="tag-name" name="name" maxlength="64" value="{{ selected_tag.name }}" placeholder="{% trans 'Name this tag' %}"></div><div class="savebar" hidden><span>{% trans "Unsaved changes" %}</span><button type="reset" class="btn btn-link">{% trans "Discard" %}</button><button class="btn btn-primary">{% trans "Save" %}</button></div></form>
+        <div class="row-set"><div><span class="label">{% trans "What it does" %}</span><span class="hint">{% trans "You'll need the tag with you." %}</span></div><div class="place"><span>{% if selected_tag.app %}{% trans selected_tag.app %}{% else %}{% trans "None" %}{% endif %}</span><a href="/rfid/?setup=1&amp;uid={{ selected_tag.uid|urlencode }}">{% trans "Change" %}</a></div></div>
+        <div class="row-set stack"><dl class="facts"><div><dt>{% trans "Picture" %}</dt><dd>{{ selected_tag.picture_name|default:"—" }}</dd></div>{% if selected_tag.description and selected_tag.description != selected_tag.picture_name %}<div><dt>{% trans "Tag" %}</dt><dd>{{ selected_tag.description }}</dd></div>{% endif %}<div><dt>{% trans "Type" %}</dt><dd>{{ selected_tag.tech }}</dd></div><div><dt>ID</dt><dd><code>{{ selected_tag.uid }}</code></dd></div><div><dt>{% trans "Last configured" %}</dt><dd>{{ selected_tag.written_at|date:"SHORT_DATETIME_FORMAT"|default:"—" }}</dd></div></dl></div>
+        <div class="row-set"><div><span class="label">{% trans "Erase" %}</span><span class="hint">{% if selected_tag.tech == "st25tb" %}{% trans "Clears the tag and removes it from this list." %}{% else %}{% trans "Only Violet and Karotz tags can be reset" %}{% endif %}</span></div><button type="button" class="btn btn-danger" id="erase-tag"{% if selected_tag.tech != "st25tb" %} disabled{% endif %}>{% trans "Erase tag" %}</button></div>
+        <div class="row-set"><div><span class="label">{% trans "Remove from list" %}</span><span class="hint">{% trans "The tag itself keeps working." %}</span></div><button type="button" class="btn btn-plain" id="forget-tag">{% trans "Remove" %}</button></div>
+        <div class="row-set stack"><p id="detail-status" role="status" class="notice" hidden></p><button type="button" class="btn btn-plain mt-2" id="cancel-reset" hidden>{% trans "Cancel" %}</button></div>
+      </div>
+      {% else %}
+      <header><h2>{% trans "Teach your rabbit new tricks" %}</h2><p>{% trans "Choose what your rabbit does when it sees a tag." %}</p></header>
+      <div class="row-set"><span></span><a class="btn btn-primary" href="/rfid/?setup=1">{% trans "Set up a tag" %}</a></div>
+      {% endif %}
+    </section>
   </div>
-  <div class="modal" tabindex="-1" role="dialog" id="forgetTagModal">
-    <div class="modal-dialog modal-dialog-centered" role="document">
-      <div class="modal-content">
-        <div class="modal-header">
-          <h5 class="modal-title">{% trans "Forget this tag" %}</h5>
-        </div>
-        <div class="modal-body">
-          {% trans "Remove this tag from the list? The tag itself keeps its configuration." %}
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-danger confirmed-forget-button" data-dismiss="modal">{% trans "Yes" %}</button>
-          <button type="button" class="btn btn-secondary" data-dismiss="modal">{% trans "No" %}</button>
-        </div>
-      </div>
-    </div>
-  </div>
-  <div class="modal" tabindex="-1" role="dialog" id="resetTagModal">
-    <div class="modal-dialog modal-dialog-centered" role="document">
-      <div class="modal-content">
-        <div class="modal-header">
-          <h5 class="modal-title">{% trans "Reset this tag" %}</h5>
-        </div>
-        <div class="modal-body">
-          {% trans "Erase this tag's configuration and remove it from the list? Put it under your Nabaztag's nose when it turns red, and leave it there until the confirmation. Violet and Karotz information (type and color) is kept." %}
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-danger confirmed-reset-button" data-dismiss="modal">{% trans "Yes" %}</button>
-          <button type="button" class="btn btn-secondary" data-dismiss="modal">{% trans "No" %}</button>
-        </div>
-      </div>
-    </div>
-  </div>
-  <div class="row justify-content-center">
-    <div class="col-xl-8 col-lg-10 col-md-10 mb-3">
-      <div class="card">
-        <div class="card-header">
-          <h5 class="card-title">{% trans "NFC" %}</h5>
-        </div>
-        <div class="card-body">
-          {% if rfid_support.status == "error" %}
-            <div class="alert alert-danger" role="alert">
-              {{ rfid_support.message }}
-            </div>
-          {% else %}
-            {% if rfid_support.available %}
-              <span class="help-init">
-                <p>{% trans "To be used by applications, NFC tags (including Violet's ztamp:s) must be configured." %}</p>
-                <p>{% trans "To configure an NFC tag, start with pressing the button below and then when your Nabaztag's nose turns red, put a tag under it." %}</p>
-              </span>
-              <span class="help-read d-none">
-                <p>{% blocktrans %}Edit the configuration, then press <kbd class="btn-danger">Write tag</kbd> button below and put the tag under your Nabaztag's red nose until you see a confirmation message.{% endblocktrans %}</p>
-              </span>
-              <div class="alert alert-danger read-error d-none" role="alert"></div>
-              <div class="alert alert-danger read-timeout d-none" role="alert">
-                <p>{% trans "No tag was detected." %}</p>
-                <p>{% trans "Nabaztag:tag original RFID reader only supports ISO/IEC 14443 type B tags and the new NFC board supports also Type 2 tag. If you use the original RFID board, make sure the reader is not too close from the Raspberry Pi (add some cardboard as mentioned in <a target='_blank' href='https://www.instructables.com/id/Installation-De-La-Carte-TagTagTag-Pour-Nabaztagta/' rel='noopener noreferrer'>tutorial</a>)." %}</p>
-              </div>
-              <div class="alert alert-danger write-error d-none" role="alert"></div>
-              <div class="alert alert-danger write-timeout d-none" role="alert">
-                <p>{% trans "This tag was not detected. To write it, click the 'Write tag' button and put it again under your Nabaztag's nose when it turns red. If you want to write another tag, click 'Configure' button first." %}</p>
-              </div>
-              <div class="alert alert-success write-ok d-none" role="alert">
-                <p>{% trans "Tag was successfully configured." %}</p>
-              </div>
-              <div class="read-ok d-none">
-                <form onsubmit="event.preventDefault();" class="configure-form">
-                  <div class="form-group row">
-                    <label for="staticTech" class="col-sm-2 col-form-label">Technology</label>
-                    <div class="col-sm-10">
-                      <input type="text" readonly class="form-control-plaintext" id="staticTech" name="tech" value="">
-                    </div>
-                    <label for="staticUID" class="col-sm-2 col-form-label">UID</label>
-                    <div class="col-sm-10">
-                      <input type="text" readonly class="form-control-plaintext" id="staticUID" name="uid" value="">
-                    </div>
-                    <label for="staticStatus" class="col-sm-2 col-form-label">{% trans "Status" %}</label>
-                    <div class="col-sm-10">
-                      <input type="text" readonly class="form-control-plaintext" id="staticStatus" value="">
-                    </div>
-                    <label for="staticKarotz" class="col-sm-2 col-form-label karotz-tag d-none">{% trans "Karotz tag" %}</label>
-                    <div class="col-sm-10 karotz-tag d-none">
-                      <input type="text" readonly class="form-control-plaintext" id="staticKarotz" value="">
-                    </div>
-                  </div>
-					  <div class="form-group row supported-rfid-form d-none">
-                    <label for="rfidPicture" class="col-sm-2 col-form-label">{% trans "Picture" %}</label>
-                    <div class="col-sm-6">
-                      <select class="form-control form-control-sm" id="rfidPicture" name="picture">
-                        <option value="{{ unknown_picture }}">{% trans "Unknown" %}</option>
-                        {% for collection, pictures in tag_collections %}
-                        <optgroup label="{{ collection }}">
-                          {% for picture, name in pictures %}
-                          <option value="{{ picture }}">{{ name }}</option>
-                          {% endfor %}
-                        </optgroup>
-                        {% endfor %}
-                      </select>
-                    </div>
-                    <div class="col-sm-4">
-                      <img class="img-thumbnail m-3" id="rfidPictureImage" src="/static/nabweb/ztamps/255.jpg" width="100" height="100"/>
-                    </div>
-                  </div>
-                  <div class="form-group row supported-rfid-form d-none">
-                    <label for="rfidApplication" class="col-sm-2 col-form-label"><b>{% trans "Application" %}</b></label>
-                    <div class="col-sm-6">
-                      <select class="form-control form-control-sm" id="rfidApplication" name="app">
-                        <option value="255"}>{% trans "None" %}</option>
-                        {% for service in rfid_services %}
-                        <option value="{{ service.app }}">{% trans service.name %}</option>
-                        {% endfor %}
-                      </select>
-                    </div>
-                  </div>
-                  <input type="hidden" name="data" value=""/>
-                  <input type="hidden" name="karotz" value=""/>
-                </form>
-                <form onsubmit="event.preventDefault();" class="rfid-data-form supported-rfid-form d-none">
-                  {% for service in rfid_services %}
-                    <div class="rfid-application-data" data-application="{{ service.app }}" data-url="/{{ service.app }}/rfid-data"></div>
-                  {% endfor %}
-                </form>
-              </div>
-            {% else %}
-              <div class="alert alert-danger" role="alert">
-                {% trans "NFC or RFID support is not available (no reader detected)" %}
-              </div>
-            {% endif %}
-          {% endif %}
-        </div>
-        <div class="card-footer">
-          {% if rfid_support.available %}
-            <button type="submit" class="btn btn-primary configure-tag-button"><span class="first-tag">{% trans "Configure tag" %}</span><span class="another-tag d-none">{% trans "Configure another tag" %}</span><span class="spinner d-none"> <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span></span></button>
-            <button type="button" class="btn btn-outline-secondary cancel-wait-button d-none">{% trans "Cancel" %}</button>
-            <button type="submit" class="btn btn-danger write-tag-button float-right d-none"><span class="first-tag">{% trans "Write tag" %}</span><span class="spinner d-none"> <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span></span></button>
-          {% else %}
-            <button type="submit" class="btn btn-primary configure-tag-button disabled">{% trans "Configure tag" %}</button>
-          {% endif %}
-        </div>
-      </div>
-    </div>
-  </div>
-  {% if rfid_support.available %}
-  <div class="row justify-content-center">
-    <div class="col-xl-8 col-lg-10 col-md-10 mb-3">
-      <div class="alert alert-info reset-status d-none" role="alert">
-        <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
-        {% trans "Put the tag under your Nabaztag's nose when it turns red, and leave it there until the confirmation." %}
-        <button type="button" class="btn btn-sm btn-outline-secondary cancel-wait-button float-right">{% trans "Cancel" %}</button>
-      </div>
-      <div class="alert reset-result d-none" role="alert"></div>
-      <div class="card tags-card">
-        {% include "nabweb/rfid/_tags.html" %}
-      </div>
-    </div>
-  </div>
-    {{ karotz_pictures|json_script:"karotz-pictures" }}
-    <script type="text/javascript">
-      $(function() {
-        var configureBtn = $(".configure-tag-button");
-        var rfidPictureSelect = $("#rfidPicture");
-        var writeBtn = $(".write-tag-button");
-        var karotzPictures = JSON.parse(document.getElementById("karotz-pictures").textContent);
-        var unknownPicture = "{{ unknown_picture }}";
-
-        function karotzPicture(karotz) {
-          // Picture matching the Karotz type and color of the tag's block 7.
-          var key;
-          if (karotz.type == "bookz") {
-            key = "bookz/" + karotz.pict;
-          } else {
-            key = karotz.type + "/" + karotz.color;
-          }
-          return karotzPictures[key];
-        }
-        function showPicture(picture) {
-          $("#rfidPicture").val(picture);
-          $("#rfidPictureImage").attr("src", "/static/nabweb/ztamps/" + picture + ".jpg");
-        }
-        function setupKarotz(karotz) {
-          if (!karotz) {
-            $(".karotz-tag").addClass("d-none");
-            return undefined;
-          }
-          var picture = karotzPicture(karotz);
-          var description;
-          if (picture) {
-            description = $("#rfidPicture option[value=" + picture + "]").text();
-          } else {
-            description = karotz.type + ", " + karotz.color.replace("_", " ");
-          }
-          $("#staticKarotz").val(description);
-          $(".karotz-tag").removeClass("d-none");
-          return picture;
-        }
-
-        function initState() {
-          $(".read-error").addClass("d-none");
-          $(".read-timeout").addClass("d-none");
-          $(".read-ok").addClass("d-none");
-          configureBtn.removeClass("disabled");
-          configureBtn.find(".first-tag").removeClass("d-none");
-          configureBtn.find(".another-tag").addClass("d-none");
-          writeBtn.addClass("d-none");
-          $(".help-init").removeClass("d-none");
-          $(".help-read").addClass("d-none");
-          $(".configure-form").addClass("disabled");
-          $(".write-error").addClass("d-none");
-          $(".write-timeout").addClass("d-none");
-          $(".write-ok").addClass("d-none");
-        }
-        function readTimeoutState() {
-          $(".read-error").addClass("d-none");
-          $(".read-timeout").removeClass("d-none");
-          $(".read-ok").addClass("d-none");
-          configureBtn.removeClass("disabled");
-          configureBtn.find(".first-tag").removeClass("d-none");
-          configureBtn.find(".another-tag").addClass("d-none");
-          $(".help-init").removeClass("d-none");
-          $(".help-read").addClass("d-none");
-          $(".configure-form").addClass("disabled");
-          $(".write-error").addClass("d-none");
-          $(".write-timeout").addClass("d-none");
-          $(".write-ok").addClass("d-none");
-        }
-        function readErrorState(message) {
-          $(".read-error").removeClass("d-none");
-          $(".read-error").text(message);
-          $(".read-timeout").addClass("d-none");
-          $(".read-ok").addClass("d-none");
-          configureBtn.removeClass("disabled");
-          configureBtn.find(".first-tag").removeClass("d-none");
-          configureBtn.find(".another-tag").addClass("d-none");
-          $(".help-init").removeClass("d-none");
-          $(".help-read").addClass("d-none");
-          $(".configure-form").addClass("disabled");
-          $(".write-error").addClass("d-none");
-          $(".write-timeout").addClass("d-none");
-          $(".write-ok").addClass("d-none");
-        }
-        function readOkState() {
-          $(".read-error").addClass("d-none");
-          $(".read-timeout").addClass("d-none");
-          $(".read-ok").removeClass("d-none");
-          configureBtn.removeClass("disabled");
-          configureBtn.find(".first-tag").addClass("d-none");
-          configureBtn.find(".another-tag").removeClass("d-none");
-          $(".help-init").addClass("d-none");
-          $(".help-read").removeClass("d-none");
-          $(".configure-form").removeClass("disabled");
-          $(".write-error").addClass("d-none");
-          $(".write-timeout").addClass("d-none");
-          $(".write-ok").addClass("d-none");
-        }
-        function writeErrorState(message) {
-          $(".read-error").addClass("d-none");
-          $(".read-timeout").addClass("d-none");
-          $(".read-ok").removeClass("d-none");
-          writeBtn.removeClass("disabled");
-          configureBtn.removeClass("disabled");
-          configureBtn.find(".first-tag").addClass("d-none");
-          configureBtn.find(".another-tag").removeClass("d-none");
-          $(".help-init").addClass("d-none");
-          $(".help-read").removeClass("d-none");
-          $(".configure-form").removeClass("disabled");
-          $(".write-error").removeClass("d-none");
-          $(".write-error").text(message);
-          $(".write-timeout").addClass("d-none");
-          $(".write-ok").addClass("d-none");
-        }
-        function writeTimeoutState() {
-          $(".read-error").addClass("d-none");
-          $(".read-timeout").addClass("d-none");
-          $(".read-ok").removeClass("d-none");
-          writeBtn.removeClass("disabled");
-          configureBtn.removeClass("disabled");
-          configureBtn.find(".first-tag").addClass("d-none");
-          configureBtn.find(".another-tag").removeClass("d-none");
-          $(".help-init").addClass("d-none");
-          $(".help-read").removeClass("d-none");
-          $(".configure-form").addClass("disabled");
-          $(".write-error").addClass("d-none");
-          $(".write-timeout").removeClass("d-none");
-          $(".write-ok").addClass("d-none");
-        }
-        function writeOkState() {
-          $(".read-error").addClass("d-none");
-          $(".read-timeout").addClass("d-none");
-          $(".read-ok").removeClass("d-none");
-          // Written: configure the next tag to write again.
-          writeBtn.addClass("disabled");
-          configureBtn.removeClass("disabled");
-          configureBtn.find(".first-tag").addClass("d-none");
-          configureBtn.find(".another-tag").removeClass("d-none");
-          $(".help-init").addClass("d-none");
-          $(".help-read").removeClass("d-none");
-          $(".configure-form").removeClass("disabled");
-          $(".write-error").addClass("d-none");
-          $(".write-timeout").addClass("d-none");
-          $(".write-ok").removeClass("d-none");
-        }
-        function setupForm(rfidEvent) {
-          $("#staticUID").val(rfidEvent.uid);
-          $("#staticTech").val(rfidEvent.tech);
-          // Saved in the list of tags once the tag is written.
-          var karotzInfo = rfidEvent.tag_info && rfidEvent.tag_info.karotz;
-          $(".configure-form input[name='karotz']").val(karotzInfo ? JSON.stringify(karotzInfo) : "");
-          var status;
-          var supported = false;
-          var foreignDataAlert = false;
-          if (rfidEvent.support == "formatted") {
-            if (rfidEvent.locked) {
-              status = "{% trans "Supported (but read-only)" %}";
-            } else {
-              status = "{% trans "Supported" %}";
-            }
-            supported = true;
-          } else if (rfidEvent.locked && (rfidEvent.support == "empty" || rfidEvent.support == "foreign-data")) {
-            // Its blocks are write-protected: it cannot become a Nabaztag tag.
-            status = "{% trans "Locked (cannot be used)" %}";
-          } else if (rfidEvent.support == "empty") {
-            status = "{% trans "Supported" %}";
-            supported = true;
-          } else if (rfidEvent.support == "foreign-data") {
-            status = "{% trans "Supported (but with unknown data)" %}";
-            supported = true;
-            foreignDataAlert = true;
-          } else if (rfidEvent.support == "locked") {
-            status = "{% trans "Locked (cannot be used)" %}";
-          } else if (rfidEvent.support == "unknown") {
-            status = "{% trans "Unsupported PICC (file a GitHub issue with UID to see if support can be added)" %}";
-          }
-          if (supported) {
-            writeBtn.removeClass("d-none");
-            $(".supported-rfid-form").removeClass("d-none");
-            if (rfidEvent.locked) {
-              writeBtn.addClass("disabled");
-            } else {
-              writeBtn.removeClass("disabled");
-            }
-            var karotz = rfidEvent.tag_info && rfidEvent.tag_info.karotz;
-            var karotzPict = setupKarotz(karotz);
-            if (rfidEvent.picture && $("#rfidPicture option[value=" + rfidEvent.picture + "]").length > 0) {
-              showPicture(rfidEvent.picture);
-            } else if (karotzPict) {
-              // Not configured yet: the picture of its Karotz type and color.
-              showPicture(karotzPict);
-            } else {
-              showPicture(unknownPicture);
-            }
-            $(".rfid-application-data").empty();
-            var requestedApp = new URLSearchParams(window.location.search).get("app");
-            var availableApp = Array.from(document.querySelectorAll("#rfidApplication option"))
-              .some(function(option) { return option.value === requestedApp; });
-            if (requestedApp && availableApp && requestedApp !== rfidEvent.app) {
-              $("#rfidApplication").val(requestedApp);
-              getRFIDDataForm("", rfidEvent.uid);
-            } else if (rfidEvent.app) {
-              $("#rfidApplication").val(rfidEvent.app);
-              getRFIDDataForm(rfidEvent.data, rfidEvent.uid);
-            } else {
-              $("#rfidApplication").val(255);
-            }
-          } else {
-            $(".supported-rfid-form").addClass("d-none");
-            setupKarotz(rfidEvent.tag_info && rfidEvent.tag_info.karotz);
-          }
-          if (foreignDataAlert) {
-            writeBtn.data("foreignDataAlert", true);
-          } else {
-            writeBtn.data("foreignDataAlert", false);
-          }
-          $("#staticStatus").val(status);
-        }
-
-        var cancelBtn = $(".card-footer .cancel-wait-button");
-        configureBtn.on("click", function() {
-          initState();
-          configureBtn.addClass("disabled");
-          configureBtn.find(".spinner").removeClass("d-none");
-          cancelBtn.removeClass("d-none");
-          $.ajax({
-            url: "{% url 'rfid.read' %}",
-            beforeSend: function (xhr, settings) {
-              xhr.setRequestHeader("X-CSRFToken", "{{ csrf_token }}");
-            },
-            dataType: 'json',
-            type: "POST",
-            success: function (data) {
-              configureBtn.find(".spinner").addClass("d-none");
-              cancelBtn.addClass("d-none");
-              if (data.status == "timeout") {
-                  readTimeoutState();
-              } else if (data.status == "error") {
-                  readErrorState(data.message);
-              } else if (data.status == "canceled") {
-                  initState();
-              } else if (data.status == "ok") {
-                  readOkState();
-                  setupForm(data.event);
-              } else {
-                  readErrorState("{% trans "Unknown response: " %}" + data.status);
-              }
-            },
-            error: function (error) {
-              configureBtn.find(".spinner").addClass("d-none");
-              cancelBtn.addClass("d-none");
-              readErrorState("{% trans "An unknown server error occurred" %}");
-            }
-          });
-        });
-        rfidPictureSelect.on("change", function() {
-          $("#rfidPictureImage").attr("src", "/static/nabweb/ztamps/" + rfidPictureSelect.val() + ".jpg");
-        });
-        function write_tag() {
-          configureBtn.addClass("disabled");
-          writeBtn.addClass("disabled");
-          $(".read-error").addClass("d-none");
-          $(".read-timeout").addClass("d-none");
-          $(".configure-form").addClass("disabled");
-          $(".write-error").addClass("d-none");
-          $(".write-timeout").addClass("d-none");
-          $(".write-ok").addClass("d-none");
-          writeBtn.find(".spinner").removeClass("d-none");
-          var newRFIDApp = $("#rfidApplication").val();
-          var newRFIDAppDiv = $(".rfid-application-data[data-application=" + newRFIDApp + "]");
-          if (newRFIDAppDiv.length > 0) {
-            newRFIDData = $(".rfid-data-form").serialize();
-            $.ajax({
-              url: newRFIDAppDiv.data('url'),
-              beforeSend: function (xhr, settings) {
-                xhr.setRequestHeader("X-CSRFToken", "{{ csrf_token }}");
-              },
-              dataType: 'json',
-              type: "POST",
-              data: newRFIDData,
-              success: function (result) {
-                $(".configure-form input[name='data']").val(result.data);
-                do_write_tag();
-              },
-              error: function () {
-                writeBtn.find(".spinner").addClass("d-none");
-                writeErrorState("{% trans "An unknown server error occurred" %}");
-              }
-            });
-          } else {
-            $(".configure-form input[name='data']").val("");
-            do_write_tag();
-          }
-        }
-        function do_write_tag() {
-          cancelBtn.removeClass("d-none");
-          postData = $(".configure-form").serialize();
-          $.ajax({
-            url: "{% url 'rfid.write' %}",
-            beforeSend: function (xhr, settings) {
-              xhr.setRequestHeader("X-CSRFToken", "{{ csrf_token }}");
-            },
-            dataType: 'json',
-            type: "POST",
-            data: postData,
-            success: function (data) {
-              writeBtn.find(".spinner").addClass("d-none");
-              cancelBtn.addClass("d-none");
-              if (data.status == "timeout") {
-                  writeTimeoutState();
-              } else if (data.status == "error") {
-                  writeErrorState(data.message);
-              } else if (data.status == "canceled") {
-                  readOkState();
-                  writeBtn.removeClass("disabled");
-              } else if (data.status == "ok") {
-                  writeOkState();
-                  refreshTags();
-              } else {
-                  writeErrorState("{% trans "Unknown response: " %}" + data.status);
-              }
-            },
-            error: function () {
-              writeBtn.find(".spinner").addClass("d-none");
-              cancelBtn.addClass("d-none");
-              writeErrorState("{% trans "An unknown server error occurred" %}");
-            }
-          });
-        }
-        writeBtn.on("click", function() {
-          // A disabled button still receives clicks (read-only tag, write
-          // in progress).
-          if (writeBtn.hasClass("disabled")) {
-            return;
-          }
-          if (writeBtn.data("foreignDataAlert")) {
-            $('#foreignDataWarningModal').modal();
-          } else {
-            write_tag();
-          }
-        });
-        $(".confirmed-write-button").on("click", function() {
-          write_tag();
-        });
-
-        // My tags: the server records a tag on each read and write; reload
-        // the list from the page (handlers are delegated, so they survive).
-        function refreshTags() {
-          $.get("{% url 'rfid.tags' %}", function(html) {
-            $(".tags-card").html(html);
-          });
-        }
-        // Stop waiting for a tag (configure, write or reset).
-        $(".cancel-wait-button").on("click", function() {
-          $.ajax({
-            url: "{% url 'rfid.cancel' %}",
-            beforeSend: function (xhr, settings) {
-              xhr.setRequestHeader("X-CSRFToken", "{{ csrf_token }}");
-            },
-            dataType: 'json',
-            type: "POST"
-          });
-        });
-
-        var resetRow = null;
-        function resetResult(kind, message) {
-          $(".reset-status").addClass("d-none");
-          $(".reset-result").removeClass("alert-success alert-danger d-none").addClass(kind).text(message);
-        }
-        $(document).on("click", ".reset-tag-button", function() {
-          resetRow = $(this).closest("tr");
-          $('#resetTagModal').modal();
-        });
-        $(".confirmed-reset-button").on("click", function() {
-          if (resetRow === null) {
-            return;
-          }
-          var row = resetRow;
-          resetRow = null;
-          $(".reset-result").addClass("d-none");
-          $(".reset-status").removeClass("d-none");
-          $(".reset-tag-button, .configure-tag-button").addClass("disabled");
-          $.ajax({
-            url: row.data("reset-url"),
-            beforeSend: function (xhr, settings) {
-              xhr.setRequestHeader("X-CSRFToken", "{{ csrf_token }}");
-            },
-            dataType: 'json',
-            type: "POST",
-            success: function (data) {
-              if (data.status == "ok") {
-                resetResult("alert-success", "{% trans "The tag was reset and removed from the list." %}");
-                refreshTags();
-              } else if (data.status == "canceled") {
-                $(".reset-status").addClass("d-none");
-              } else if (data.status == "timeout") {
-                resetResult("alert-danger", "{% trans "No tag was detected." %}");
-              } else if (data.status == "removed") {
-                resetResult("alert-danger", "{% trans "The tag was removed too early: try again, and leave it under the nose until the confirmation." %}");
-              } else if (data.status == "other-tag") {
-                resetResult("alert-danger", "{% trans "This is another tag: put the tag of this line under your Nabaztag's nose." %}");
-              } else if (data.status == "unsupported") {
-                resetResult("alert-danger", "{% trans "Only Violet and Karotz tags can be reset" %}");
-              } else {
-                resetResult("alert-danger", data.message || "{% trans "The tag could not be reset." %}");
-              }
-            },
-            error: function () {
-              resetResult("alert-danger", "{% trans "An unknown server error occurred" %}");
-            },
-            complete: function () {
-              $(".reset-tag-button, .configure-tag-button").removeClass("disabled");
-            }
-          });
-        });
-
-        $(document).on("change", ".tag-name", function() {
-          var input = $(this);
-          var row = input.closest("tr");
-          $.ajax({
-            url: row.data("url"),
-            beforeSend: function (xhr, settings) {
-              xhr.setRequestHeader("X-CSRFToken", "{{ csrf_token }}");
-            },
-            dataType: 'json',
-            type: "POST",
-            data: {name: input.val()},
-            success: function (data) {
-              input.val(data.name);
-              input.removeClass("is-invalid");
-            },
-            error: function () {
-              input.addClass("is-invalid");
-            }
-          });
-        });
-        var forgetRow = null;
-        $(document).on("click", ".forget-tag-button", function() {
-          forgetRow = $(this).closest("tr");
-          $('#forgetTagModal').modal();
-        });
-        $(".confirmed-forget-button").on("click", function() {
-          if (forgetRow === null) {
-            return;
-          }
-          var row = forgetRow;
-          forgetRow = null;
-          $.ajax({
-            url: row.data("url"),
-            beforeSend: function (xhr, settings) {
-              xhr.setRequestHeader("X-CSRFToken", "{{ csrf_token }}");
-            },
-            dataType: 'json',
-            type: "DELETE",
-            success: function () {
-              row.remove();
-            }
-          });
-        });
-        function getRFIDDataForm(data, uid) {
-          var val = $("#rfidApplication").val();
-          var div = $(".rfid-application-data[data-application=" + val + "]");
-          if (div.length > 0) {
-            var url = div.data("url");
-            var dataArg = "data=" + encodeURIComponent(data)+"&uid=" + encodeURIComponent(document.getElementById("staticUID").value);
-            $.get(url, dataArg, function(html) {
-              div.html(html);
-            });
-          }
-        }
-        $("#rfidApplication").on("change", function() {
-          $(".rfid-application-data").empty();
-          getRFIDDataForm("");
-        });
-      });
-    </script>
-  {% endif %}
+</div>
+{{ karotz_pictures|json_script:"karotz-pictures" }}
 {% endblock %}
+{% block scripts %}<script src="{% static 'nabweb/redesign/nfc.js' %}" defer></script>{% endblock %}

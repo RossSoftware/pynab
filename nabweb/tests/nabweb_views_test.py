@@ -977,7 +977,7 @@ class TestRfidTagList(TestCase):
         ):
             return Client().post("/rfid/read")
 
-    def write(self, status="ok", data="\x02", karotz=None):
+    def write(self, status="ok", data="\x02", karotz=None, name=None):
         result = {"status": status}
         post = {
             "tech": "st25tb",
@@ -988,6 +988,8 @@ class TestRfidTagList(TestCase):
         }
         if karotz is not None:
             post["karotz"] = karotz
+        if name is not None:
+            post["name"] = name
         with mock.patch.object(
             NabWebRfidWriteView,
             "write_tag",
@@ -1003,6 +1005,17 @@ class TestRfidTagList(TestCase):
                 response.templates[0].name, "nabweb/rfid/index.html"
             )
             self.assertIn("tags", response.context)
+
+    def test_setup_preset_and_saved_tag_detail(self):
+        Tag.objects.create(uid=self.UID, tech="st25tb", name="Bordeaux")
+        response = Client().get("/rfid/", {"tag": self.UID})
+        self.assertEqual(response.context["selected_tag"]["uid"], self.UID)
+        self.assertContains(response, 'value="Bordeaux"')
+        response = Client().get("/rfid/", {"app": "nabradio"})
+        self.assertTrue(response.context["setup"])
+        self.assertEqual(response.context["preset_app"], "nabradio")
+        response = Client().get("/rfid/", {"app": "invalid"})
+        self.assertEqual(response.context["preset_app"], "")
 
     def test_read_records_nothing(self):
         response = self.read(
@@ -1033,6 +1046,38 @@ class TestRfidTagList(TestCase):
         self.assertEqual(tags[0]["app"], "Weather")
         # Described by its Karotz type and color.
         self.assertEqual(tags[0]["description"], "Flatnanoz bordeaux")
+
+    def test_selected_picture_and_unknown_application_are_preserved(self):
+        Tag.objects.create(
+            uid=self.UID,
+            tech="st25tb",
+            picture=32,
+            karotz=self.KAROTZ,
+            app="nabblockly",
+        )
+        tag = NabWebRfidView.get_tags([])[0]
+        self.assertEqual(tag["picture_name"], "NFC Tag Red")
+        self.assertEqual(tag["description"], "Flatnanoz bordeaux")
+        self.assertEqual(tag["app"], "nabblockly")
+
+    def test_name_is_recorded_only_after_successful_write(self):
+        Tag.objects.create(uid=self.UID, tech="st25tb", name="Old")
+        self.write(status="timeout", name="New")
+        self.assertEqual(Tag.objects.get(uid=self.UID).name, "Old")
+        response = self.write(name="  New  ")
+        self.assertTrue(response.json()["recorded"])
+        self.assertEqual(Tag.objects.get(uid=self.UID).name, "New")
+        self.write()
+        self.assertEqual(Tag.objects.get(uid=self.UID).name, "New")
+
+    @mock.patch(
+        "nabweb.views.Tag.objects.update_or_create", side_effect=OSError
+    )
+    def test_successful_write_reports_list_failure(self, update):
+        with self.assertLogs(level="ERROR"):
+            response = self.write(name="New")
+        self.assertEqual(response.json()["status"], "ok")
+        self.assertFalse(response.json()["recorded"])
 
     def test_write_ignores_bad_karotz_value(self):
         self.write(karotz='{"type": "flat"}')
@@ -1069,7 +1114,13 @@ class TestRfidTagList(TestCase):
 
     def test_failed_reset_keeps_tag(self):
         Tag.objects.create(uid=self.UID, tech="st25tb")
-        for status in ("timeout", "canceled", "other-tag", "error"):
+        for status in (
+            "timeout",
+            "canceled",
+            "uncertain",
+            "other-tag",
+            "error",
+        ):
             response = self.reset({"status": status})
             self.assertEqual(response.json()["status"], status)
             self.assertTrue(Tag.objects.exists())
@@ -1176,6 +1227,42 @@ class TestWaitForPacket(TestCase):
         sent = [json.loads(c.args[0]) for c in writer.write.call_args_list]
         self.assertEqual(sent[0]["type"], "rfid_write")
         self.assertEqual(sent[1], {**sent[1], "type": "mode", "mode": "idle"})
+
+    def test_write_completed_during_cancellation_is_reported_as_success(self):
+        writer = mock.Mock()
+        writer.drain = mock.AsyncMock()
+        with mock.patch(
+            "nabweb.views.wait_for_packet",
+            mock.AsyncMock(side_effect=[RfidCanceled(), {"status": "ok"}]),
+        ):
+            result = asyncio.run(
+                rfid_write(mock.Mock(), writer, {"request_id": "write"}, 1.0)
+            )
+        self.assertEqual(result["status"], "ok")
+
+    def test_unconfirmed_write_cancellation_is_uncertain(self):
+        writer = mock.Mock()
+        writer.drain = mock.AsyncMock()
+        with mock.patch(
+            "nabweb.views.wait_for_packet",
+            mock.AsyncMock(side_effect=[RfidCanceled(), None]),
+        ):
+            result = asyncio.run(
+                rfid_write(mock.Mock(), writer, {"request_id": "write"}, 1.0)
+            )
+        self.assertEqual(result["status"], "uncertain")
+
+    def test_write_timeout_after_confirmed_cancellation(self):
+        writer = mock.Mock()
+        writer.drain = mock.AsyncMock()
+        with mock.patch(
+            "nabweb.views.wait_for_packet",
+            mock.AsyncMock(side_effect=[None, {"status": "canceled"}]),
+        ):
+            result = asyncio.run(
+                rfid_write(mock.Mock(), writer, {"request_id": "write"}, 1.0)
+            )
+        self.assertEqual(result["status"], "timeout")
 
     def test_canceled(self):
         async def run():

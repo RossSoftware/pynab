@@ -95,10 +95,15 @@ sudo ./venv/bin/pytest
 sudo ./venv/bin/python manage.py start_all
 ```
 
-The redesigned Home, Services, Warren and System pages use the Bootstrap 5
-base and local assets in `nabweb/static/nabweb/redesign/`. NFC still uses the
-Bootstrap 4 base; keep the two separate while it is converted. Shared location,
-time zone and language settings are available in System.
+The redesigned Home, Services, NFC, Warren and System pages use the Bootstrap 5
+base and local assets in `nabweb/static/nabweb/redesign/`. Legacy pages still
+use Bootstrap 4; keep the two bases separate. Shared location, time zone and
+language settings are available in System.
+
+NFC setup reuses each service's RFID data form. Radio, Webhook and IFTTT store
+their settings by tag ID after the tag write succeeds; a failed settings save
+can be retried without rewriting the tag. An unconfirmed write requires a new
+scan before retrying.
 
 Before committing your code, make sure the style is conforming by running pre-commit
 ```

@@ -314,6 +314,19 @@ class NabWebLegacyServicesView(NabWebServicesView):
 
 
 class NabWebRfidView(BaseView):
+    APP_ICONS = {
+        "nab8balld": ("question-circle", "sky"),
+        "nabairqualityd": ("wind", "lime"),
+        "nabbookd": ("book", "lime"),
+        "nabclockd": ("moon-stars", "orange"),
+        "nabiftttd": ("lightning-charge", "orange"),
+        "nabradio": ("broadcast", "sky"),
+        "nabsurprised": ("stars", "pink"),
+        "nabtaichid": ("yin-yang", "orange"),
+        "nabweatherd": ("cloud-sun", "sky"),
+        "nabwebhook": ("link-45deg", "lime"),
+    }
+
     def template_name(self):
         return "nabweb/rfid/index.html"
 
@@ -345,6 +358,32 @@ class NabWebRfidView(BaseView):
         context["unknown_picture"] = tag_pictures.UNKNOWN_PICTURE
         context["karotz_pictures"] = tag_pictures.KAROTZ_PICTURES
         context["tags"] = NabWebRfidView.get_tags(context["rfid_services"])
+        for service in context["rfid_services"]:
+            service["icon"], service["color"] = self.APP_ICONS.get(
+                service["app"], ("tag", "sky")
+            )
+        requested_app = self.request.GET.get("app", "")
+        context["preset_app"] = next(
+            (
+                service["app"]
+                for service in context["rfid_services"]
+                if service["app"] == requested_app
+            ),
+            "",
+        )
+        context["setup"] = self.request.GET.get("setup") == "1" or bool(
+            context["preset_app"]
+        )
+        requested_uid = self.request.GET.get("tag", "")
+        selected_tag = next(
+            (tag for tag in context["tags"] if tag["uid"] == requested_uid),
+            None,
+        )
+        context["tag_open"] = selected_tag is not None
+        context["selected_tag"] = selected_tag or (
+            context["tags"][0] if context["tags"] else None
+        )
+        context["expected_uid"] = self.request.GET.get("uid", "")
         return context
 
     @staticmethod
@@ -373,8 +412,13 @@ class NabWebRfidView(BaseView):
                     "tech": tag.tech,
                     "name": tag.name,
                     "picture": picture,
+                    "picture_name": (
+                        picture_info[1]
+                        if picture_info
+                        else karotz_info[1] if karotz_info else ""
+                    ),
                     "description": info[1] if info else "",
-                    "app": app_names.get(tag.app),
+                    "app": app_names.get(tag.app, tag.app),
                     "written_at": tag.written_at,
                     "seen_at": tag.seen_at,
                 }
@@ -393,8 +437,10 @@ def record_tag(uid, tech, data=None, **fields):
         Tag.objects.update_or_create(
             uid=uid, defaults={"tech": tech, **fields}
         )
+        return True
     except Exception:
         logging.exception(f"Could not record tag {uid}")
+        return False
 
 
 def parse_karotz(value):
@@ -525,7 +571,7 @@ async def cancel_rfid_write(reader, writer, request_id):
     cancel = {"type": "cancel", "request_id": request_id}
     writer.write((json.dumps(cancel) + "\r\n").encode("utf8"))
     await writer.drain()
-    await wait_for_packet(
+    return await wait_for_packet(
         reader, 5.0, is_response(request_id), cancelable=False
     )
 
@@ -551,12 +597,19 @@ async def rfid_write(reader, writer, packet, timeout, leave_interactive=False):
             reader, timeout, is_response(request_id)
         )
     except RfidCanceled:
-        await cancel_rfid_write(reader, writer, request_id)
-        return {"status": "canceled"}
-    if response is None:
-        # Do not let nabd write the tag after the page gave up.
-        await cancel_rfid_write(reader, writer, request_id)
-        return {"status": "timeout", "message": "No RFID tag was detected."}
+        response = await cancel_rfid_write(reader, writer, request_id)
+        if response is None:
+            return {"status": "uncertain"}
+    else:
+        if response is None:
+            response = await cancel_rfid_write(reader, writer, request_id)
+            if response is None:
+                return {"status": "uncertain"}
+            if response["status"] == "canceled":
+                return {
+                    "status": "timeout",
+                    "message": "No RFID tag was detected.",
+                }
     result = {"status": response["status"]}
     if "message" in response:
         result["message"] = response["message"]
@@ -663,7 +716,12 @@ class NabWebRfidWriteView(View):
         if write_result["status"] == "ok":
             # The list shows written tags only.
             now = timezone.now()
-            record_tag(
+            fields = {}
+            if "name" in request.POST:
+                fields["name"] = request.POST["name"].strip()[
+                    : Tag._meta.get_field("name").max_length
+                ]
+            write_result["recorded"] = record_tag(
                 uid,
                 tech,
                 picture=int(picture),
@@ -673,6 +731,7 @@ class NabWebRfidWriteView(View):
                 karotz=parse_karotz(request.POST.get("karotz")),
                 written_at=now,
                 seen_at=now,
+                **fields,
             )
         return JsonResponse(write_result)
 

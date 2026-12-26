@@ -16,6 +16,150 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
+msgid "The tag reader is unavailable, or nabd cannot be reached."
+msgstr "Le lecteur de tags est indisponible ou nabd ne répond pas."
+
+msgid "This tag uses an unavailable application. Choose an action before saving."
+msgstr "Ce tag utilise une application indisponible. Choisissez une action avant d'enregistrer."
+
+msgid "This is another tag. Please use the tag you selected."
+msgstr "Ce n'est pas le bon tag. Utilisez le tag sélectionné."
+
+msgid "This tag is locked and cannot be changed."
+msgstr "Ce tag est verrouillé et ne peut pas être modifié."
+
+msgid "This type of tag is not supported."
+msgstr "Ce type de tag n'est pas pris en charge."
+
+msgid "This tag is read-only. You can inspect it, but cannot change it."
+msgstr "Ce tag est en lecture seule. Vous pouvez le consulter, mais pas le modifier."
+
+msgid "This tag already has other data. Saving will replace it."
+msgstr "Ce tag contient déjà d'autres données. Elles seront remplacées à l'enregistrement."
+
+msgid "Replace the existing data on this tag?"
+msgstr "Remplacer les données existantes sur ce tag ?"
+
+msgid "Erase this tag? You will need to hold it under the nose."
+msgstr "Effacer ce tag ? Vous devrez le présenter sous le nez."
+
+msgid "Remove this tag from the list? The tag itself will keep working."
+msgstr "Retirer ce tag de la liste ? Le tag continuera à fonctionner."
+
+msgid "Saving to the tag..."
+msgstr "Enregistrement sur le tag..."
+
+msgid "Hold the same tag under its nose again."
+msgstr "Présentez à nouveau le même tag sous son nez."
+
+msgid "Choose an action before saving."
+msgstr "Choisissez une action avant d'enregistrer."
+
+msgid "Hold the selected tag under the nose until it is erased."
+msgstr "Maintenez le tag sélectionné sous le nez jusqu'à son effacement."
+
+msgid "Could not load the tag settings. Please try again."
+msgstr "Impossible de charger les paramètres du tag. Réessayez."
+
+msgid "The tag was written, but could not be saved in My tags. Check the logs."
+msgstr "Le tag a été écrit, mais n'a pas pu être enregistré dans Mes tags. Consultez les journaux."
+
+msgid "Could not confirm whether the tag was written. Its action settings may not be saved. Scan it again before retrying."
+msgstr "Impossible de confirmer l'écriture du tag. Les paramètres de son action ne sont peut-être pas enregistrés. Scannez-le à nouveau avant de réessayer."
+
+msgid "Could not confirm whether the tag was erased. Scan it again to check."
+msgstr "Impossible de confirmer l'effacement du tag. Scannez-le à nouveau pour vérifier."
+
+msgid "The tag was written, but its action settings could not be saved. Retry before using it."
+msgstr "Le tag a été écrit, mais les paramètres de son action n'ont pas pu être enregistrés. Réessayez avant de l'utiliser."
+
+msgid "The tag is ready. Hold it under the nose to try it."
+msgstr "Le tag est prêt. Présentez-le sous le nez pour l'essayer."
+
+msgid "Name saved."
+msgstr "Nom enregistré."
+
+msgid "Enter a full address starting with http:// or https://."
+msgstr "Saisissez une adresse complète commençant par http:// ou https://."
+
+msgid "Enter an event name with no spaces."
+msgstr "Saisissez un nom d'événement sans espaces."
+
+msgid "Tags you set up here will be listed here."
+msgstr "Les tags configurés ici apparaîtront dans cette liste."
+
+msgid "Scan"
+msgstr "Scanner"
+
+msgid "Choose"
+msgstr "Choisir"
+
+msgid "Hold a tag under its nose"
+msgstr "Présentez un tag sous son nez"
+
+msgid "Your rabbit's nose is red while it's looking for a tag."
+msgstr "Le nez du lapin est rouge pendant la recherche du tag."
+
+msgid "Works with Violet ztamp:s, nano:ztags and supported NFC tags."
+msgstr "Compatible avec les ztamp:s, nano:ztags et tags NFC pris en charge."
+
+msgid "Try again"
+msgstr "Réessayer"
+
+msgid "Change picture"
+msgstr "Changer l'image"
+
+msgid "When your rabbit sees this tag"
+msgstr "Quand votre lapin voit ce tag"
+
+msgid "Nothing"
+msgstr "Rien"
+
+msgid "Scan another tag"
+msgstr "Scanner un autre tag"
+
+msgid "Save to tag"
+msgstr "Enregistrer sur le tag"
+
+msgid "Set up another tag"
+msgstr "Configurer un autre tag"
+
+msgid "Retry saving settings"
+msgstr "Réessayer l'enregistrement"
+
+msgid "Done"
+msgstr "Terminé"
+
+msgid "What it does"
+msgstr "Son action"
+
+msgid "You'll need the tag with you."
+msgstr "Vous aurez besoin du tag."
+
+msgid "Type"
+msgstr "Type"
+
+msgid "Erase"
+msgstr "Effacer"
+
+msgid "Clears the tag and removes it from this list."
+msgstr "Efface le tag et le retire de cette liste."
+
+msgid "Erase tag"
+msgstr "Effacer le tag"
+
+msgid "Remove from list"
+msgstr "Retirer de la liste"
+
+msgid "The tag itself keeps working."
+msgstr "Le tag lui-même continuera à fonctionner."
+
+msgid "Teach your rabbit new tricks"
+msgstr "Apprenez de nouveaux tours à votre lapin"
+
+msgid "Choose what your rabbit does when it sees a tag."
+msgstr "Choisissez ce que fait votre lapin lorsqu'il voit un tag."
+
 msgid "All of System"
 msgstr "Tout le système"
 
