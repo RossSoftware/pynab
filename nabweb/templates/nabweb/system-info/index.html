@@ -36,9 +36,8 @@
       </form>
       {% elif section == "network" %}
       <header><h2>{% trans "Network" %}</h2><p>{% trans "How your rabbit is connected, and how to find it." %}</p></header>
-      <form method="post">{% csrf_token %}<input type="hidden" name="action" value="hostname">
-        <div class="row-set"><label for="id_hostname">{% trans "Hostname" %}<span class="hint">{% trans "Changing it may require reconnecting to the rabbit." %}</span></label><div><input class="form-control" id="id_hostname" name="hostname" maxlength="63" required value="{{ hostname_form.hostname.value|default_if_none:'' }}">{% for error in hostname_form.hostname.errors %}<p class="error" role="alert">{{ error }}</p>{% endfor %}</div></div>
-        <div class="row-set"><span></span><button class="btn btn-primary">{% trans "Save hostname" %}</button></div>
+      <form method="post" id="hostname-form">{% csrf_token %}<input type="hidden" name="action" value="hostname">
+        <div class="row-set hostname-row"><label for="id_hostname">{% trans "Hostname" %}<span class="hint">{% trans "Changing it may require reconnecting to the rabbit." %}</span></label><div class="hostname-controls"><div class="input-group"><input class="form-control" id="id_hostname" name="hostname" maxlength="63" required value="{{ hostname_form.hostname.value|default_if_none:'' }}"><button class="btn btn-primary" type="submit">{% trans "Save hostname" %}</button></div>{% for error in hostname_form.hostname.errors %}<p class="error" role="alert">{{ error }}</p>{% endfor %}</div></div>
       </form>
       <div class="row-set stack"><dl class="facts"><div><dt>{% trans "Wi-Fi network" %}</dt><dd>{{ os.network|default:"—" }}</dd></div><div><dt>{% trans "IP address" %}</dt><dd>{{ os.address|default:"—" }}</dd></div><div><dt>{% trans "SSH access" %}</dt><dd>{% if os.ssh == "sshwarn" %}<strong class="error">{% trans "Enabled with default password" %}</strong>{% elif os.ssh == "active" %}{% trans "Enabled" %}{% elif os.ssh == "inactive" %}{% trans "Disabled" %}{% else %}{% trans "Unknown" %}{% endif %}</dd></div></dl></div>
       {% elif section == "updates" %}
@@ -66,6 +65,7 @@
         <label for="microphone-level">{% trans "Input level" %}</label>
         <meter id="microphone-level" min="0" max="100" value="0" style="width:100%">0</meter>
         <p class="hint" id="microphone-clipping" hidden></p>
+        <p class="hint">{% trans "The rabbit must be awake and idle to run the test." %}</p>
         <div><button type="button" class="btn btn-plain" id="microphone-start" disabled>{% trans "Record and play test" %}</button></div>
         <p class="hint" id="microphone-result" role="status"></p>
       </div>

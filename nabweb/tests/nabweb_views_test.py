@@ -550,6 +550,17 @@ class TestSystemRedesign(TestCase):
         ):
             response = self.client.get("/system-info/", {"section": "network"})
         self.assertContains(response, "<dd>Rabbit: Wi-Fi\\5G</dd>", html=True)
+        self.assertContains(
+            response, "<small>Rabbit: Wi-Fi\\5G</small>", html=True
+        )
+        network = response.context["system_groups"][0]["items"][1]
+        self.assertEqual(network[4], "Rabbit: Wi-Fi\\5G")
+
+    def test_network_summary_is_unknown_when_ssid_unavailable(self):
+        response = self.client.get("/system-info/")
+        network = response.context["system_groups"][0]["items"][1]
+        with translation.override("en"):
+            self.assertEqual(str(network[4]), "Unknown")
 
     @mock.patch(
         "nabclockd.nabclockd.os.path.realpath",

@@ -52,6 +52,9 @@ msgstr "Niveau d'entrée"
 msgid "Record and play test"
 msgstr "Enregistrer et écouter"
 
+msgid "The rabbit must be awake and idle to run the test."
+msgstr "Le lapin doit être réveillé et disponible pour lancer le test."
+
 msgid "Rarely"
 msgstr "Rarement"
 

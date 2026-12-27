@@ -233,6 +233,10 @@ a { --bs-link-color-rgb: 106, 42, 163; }
 .row-set .finder .form-control { width: 100%; max-width: none; }
 .finder .input-group { flex-wrap: nowrap; }
 .row-set .finder .input-group .form-control { flex: 1 1 auto; width: 1%; min-width: 0; }
+.hostname-controls { width: 25rem; max-width: 60%; min-width: 0; flex: none; }
+.hostname-controls .input-group { flex-wrap: nowrap; }
+.row-set .hostname-controls .form-control { flex: 1 1 auto; width: 1%; min-width: 0; max-width: none; }
+#hostname-form + .row-set { border-top: 1px solid var(--line); }
 .stacked .row-set > div:not(.finder) { width: 16rem; max-width: 55%; }
 .stacked .row-set > div .form-control, .stacked .row-set > div .form-select { width: 100%; max-width: none; }
 .finder .dropdown-menu {
@@ -305,6 +309,8 @@ summary + .facts { margin-top: .75rem; }
   .place a, .place .inline { display: block; margin: 0 0 0 auto; }
   .buttons { flex-direction: column; align-items: stretch; }
   .row-set label { min-width: 0; }
+  .hostname-row { flex-direction: column; align-items: stretch; }
+  .hostname-controls { width: 100%; max-width: none; }
 }
 
 @media (max-width: 575.98px) {

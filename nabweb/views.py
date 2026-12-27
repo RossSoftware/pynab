@@ -1185,7 +1185,7 @@ class NabWebSytemInfoView(BaseView):
                         _("Network"),
                         "wifi",
                         "sky",
-                        context["os"]["hostname"],
+                        context["os"]["network"] or _("Unknown"),
                     ),
                 ],
             },
