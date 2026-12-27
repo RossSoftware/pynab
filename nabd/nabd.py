@@ -49,6 +49,7 @@ from nabcommon.typing import (
 
 from .ears import Ears
 from .leds import Led
+from .microphone import MicrophoneTest
 from .nabio import NabIO
 from .rfid import (
     DEFAULT_RFID_TIMEOUT,
@@ -135,6 +136,8 @@ class Nabd:
         # during that sound is deferred until recording has started.
         self.asr_recording = False
         self.asr_stop_requested = False
+        self.microphone_test = MicrophoneTest(self.nabio.sound)
+        self.microphone_gain_lock = asyncio.Lock()
         Nabd.leds_boot(self.nabio, 2)
         if self.nabio.has_sound_input():
             from . import i18n
@@ -142,6 +145,11 @@ class Nabd:
             from .nlu import NLU
 
             config = i18n.Config.load()
+            if config.microphone_gain is not None:
+                try:
+                    self.nabio.sound.set_capture_volume(config.microphone_gain)
+                except Exception:
+                    logging.exception("Could not restore microphone gain")
             self._asr_locale = ASR.get_locale(config.locale)
             self.asr: Optional[ASR] = ASR(self._asr_locale)
             Nabd.leds_boot(self.nabio, 3)
@@ -885,6 +893,85 @@ class Nabd:
                     self.idle_queue.append((packet, writer))
                     self.idle_cv.notify()
 
+    async def process_microphone_packet(
+        self, packet: AnyPacket, writer: asyncio.StreamWriter
+    ):
+        if not self.nabio.has_sound_input():
+            self.write_response_packet(
+                packet, status_error("Unavailable", "No microphone."), writer
+            )
+            return
+        action = packet.get("action")
+        try:
+            if action == "start":
+                async with self.idle_cv:
+                    if self.state != State.IDLE:
+                        self.write_response_packet(
+                            packet,
+                            status_error("Busy", "The rabbit is busy."),
+                            writer,
+                        )
+                        return
+                    await self.set_state(State.PLAYING)
+                    self.microphone_test.start()
+                    asyncio.create_task(self._finish_microphone_test())
+            elif action == "gain":
+                value = packet.get("gain")
+                if type(value) is not int or not 0 <= value <= 100:
+                    self.write_response_packet(
+                        packet,
+                        status_error_malformed_packet(
+                            "Invalid microphone gain."
+                        ),
+                        writer,
+                    )
+                    return
+                from .i18n import Config
+
+                async with self.microphone_gain_lock:
+                    config = await Config.load_async()
+                    old_volume = self.nabio.sound.get_capture_volume()
+                    actual = self.nabio.sound.set_capture_volume(value)
+                    try:
+                        config.microphone_gain = actual
+                        await config.save_async(
+                            update_fields=["microphone_gain"]
+                        )
+                    except Exception:
+                        self.nabio.sound.set_capture_volume(old_volume)
+                        raise
+            elif action != "status":
+                self.write_response_packet(
+                    packet,
+                    status_error_malformed_packet(
+                        "Invalid microphone action."
+                    ),
+                    writer,
+                )
+                return
+            response = {
+                "status": "ok",
+                "gain": self.nabio.sound.get_capture_volume(),
+                "test": self.microphone_test.status(),
+            }
+            self.write_response_packet(
+                packet, cast(ResponsePacketProto, response), writer
+            )
+        except Exception:
+            logging.exception("Microphone request failed")
+            self.write_response_packet(
+                packet,
+                status_error("MicrophoneError", "Microphone request failed."),
+                writer,
+            )
+
+    async def _finish_microphone_test(self):
+        try:
+            assert self.microphone_test.task is not None
+            await self.microphone_test.task
+        finally:
+            await self.transition_to(State.IDLE)
+
     def __check_test_packet(
         self, packet: AnyPacket, writer: asyncio.StreamWriter
     ) -> Optional[TestPacket]:
@@ -1062,6 +1149,7 @@ class Nabd:
             "gestalt": self.process_gestalt_packet,
             "config-update": self.process_config_update_packet,
             "test": self.process_test_packet,
+            "microphone": self.process_microphone_packet,
             "rfid_write": self.process_rfid_write_packet,
             "shutdown": self.process_os_shutdown_packet,
         }
@@ -1250,9 +1338,13 @@ class Nabd:
         Thread: run_loop
         """
         assert self.asr is not None
-        self.asr_recording = False
-        self.asr_stop_requested = False
-        await self.transition_to(State.RECORDING)
+        async with self.idle_cv:
+            if self.state != State.IDLE:
+                return
+            self.asr_recording = False
+            self.asr_stop_requested = False
+            self.state = State.RECORDING
+            self.broadcast_state()
         if self.nabio.rfid is not None:
             self.nabio.rfid.disable_polling()
         await self.nabio.start_acquisition(self.asr.decode_chunk)
@@ -1265,16 +1357,20 @@ class Nabd:
         assert self.nlu is not None
         self.asr_recording = False
         self.asr_stop_requested = False
-        await self.nabio.end_acquisition()
-        now = time.time()
-        decoded_str = await self.asr.get_decoded_string(True)
-        # ASR model needs to be improved, log outcome.
-        logging.debug(f"ASR string: {decoded_str}")
-        response = await self.nlu.interpret(decoded_str)
-        logging.debug(f"NLU response: {str(response)}")
-        if self.nabio.rfid is not None:
-            self.nabio.rfid.enable_polling()
-        await self.transition_to(State.IDLE)
+        response = None
+        try:
+            await self.nabio.end_acquisition()
+            now = time.time()
+            decoded_str = await self.asr.get_decoded_string(True)
+            logging.debug(f"ASR string: {decoded_str}")
+            response = await self.nlu.interpret(decoded_str)
+            logging.debug(f"NLU response: {str(response)}")
+        except Exception:
+            logging.exception("Speech recognition failed")
+        finally:
+            if self.nabio.rfid is not None:
+                self.nabio.rfid.enable_polling()
+            await self.transition_to(State.IDLE)
         if response is None:
             # Did not understand
             await self.nabio.asr_failed()

@@ -26,6 +26,7 @@ from .views import (
     NabWebLegacyHomeView,
     NabWebLegacyServicesView,
     NabWebLiveStatusView,
+    NabWebMicrophoneView,
     NabWebRfidCancelView,
     NabWebRfidReadView,
     NabWebRfidResetView,
@@ -73,6 +74,11 @@ urlpatterns: List[Union[URLResolver, URLPattern]] = [
         "system-info/test/<test>",
         NabWebHardwareTestView.as_view(),
         name="nabweb.test",
+    ),
+    path(
+        "system-info/microphone/",
+        NabWebMicrophoneView.as_view(),
+        name="nabweb.microphone",
     ),
     path("system-info/", NabWebSytemInfoView.as_view()),
     path(

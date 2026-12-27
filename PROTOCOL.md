@@ -18,7 +18,24 @@
 - [Paquets `rfid_event`](#paquets-rfid_event)
 - [Paquets `response`](#paquets-response)
 - [Paquets `rfid_write`](#paquets-rfid_write)
+- [Paquets `microphone`](#paquets-microphone)
 - [Paquets `gestalt`, `test`, `config-update` et `shutdown`](#paquets-gestalt-test-config-update-et-shutdown)
+
+## Paquets `microphone`
+
+La page Système utilise ce paquet local pour tester le microphone. La requête
+`{"type":"microphone","action":"status","request_id":"1"}` renvoie `status`,
+`gain` (0 à 100) et un objet `test` avec `state`, `level`, `peak` et `error`.
+`level` est un niveau logarithmique de 0 à 100 ; `peak` est le maximum
+linéaire en pourcentage de l'échelle complète.
+
+L'action `"gain"` avec un entier `gain` de 0 à 100 règle et enregistre le
+gain d'entrée. L'action `"start"` lance un enregistrement d'environ cinq
+secondes si le lapin est disponible. Interroger `status` pour suivre les
+états `starting`, `recording`, `playing`, puis `complete` ou `error`. Le
+lapin lit l'enregistrement, conservé uniquement en mémoire, et le test
+s'arrête automatiquement. Un microphone indisponible, un lapin occupé ou une
+requête invalide produit une erreur.
 
 ## Introduction
 

@@ -8,6 +8,7 @@ from .choreography import ChoreographyInterpreter
 from .ears import Ears
 from .leds import Led
 from .rfid import Rfid
+from .sound import Sound
 
 
 class NabIO(object, metaclass=abc.ABCMeta):
@@ -31,6 +32,7 @@ class NabIO(object, metaclass=abc.ABCMeta):
     def __init__(self):
         super().__init__()
         self.rfid: Optional[Rfid]
+        self.sound: Sound
         self.cancel_event = Event()
 
     async def setup_ears(self, left_ear, right_ear):
@@ -77,7 +79,7 @@ class NabIO(object, metaclass=abc.ABCMeta):
         """
         Set the leds. None means to turn them off.
         """
-        for (led_ix, led) in [
+        for led_ix, led in [
             (Led.NOSE, nose),
             (Led.LEFT, left),
             (Led.CENTER, center),

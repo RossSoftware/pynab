@@ -38,6 +38,13 @@ hostname for each rabbit on the network; changing it may require reconnecting
 using the new name. A named rabbit advertises its friendly name to other
 Pynab rabbits on the local network; clearing the name disables discovery.
 
+Under **System → Status**, the microphone controls adjust capture gain and
+provide a live level meter during a five-second test. The test plays the
+recording through the rabbit and discards it afterwards; it is not sent to
+the browser. Start with a moderate gain and lower it if the clipping warning
+appears. The test temporarily occupies the rabbit, so try again when it is
+idle. Anyone with access to the configuration site can start the test.
+
 ### Warren
 
 To set up a Warren, first give each rabbit a friendly name on **System

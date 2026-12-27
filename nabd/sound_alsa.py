@@ -2,7 +2,6 @@ import asyncio
 import functools
 import io
 import logging
-import traceback
 import wave
 from concurrent.futures import ThreadPoolExecutor
 from urllib.request import urlopen
@@ -107,6 +106,22 @@ class SoundAlsa(Sound):  # pragma: no cover
         Get the sound card for gestalt reporting.
         """
         return self.sound_card
+
+    def get_capture_volume(self):
+        if self.record_mixer is None:
+            raise RuntimeError("Microphone mixer is unavailable")
+        volumes = self.record_mixer.getvolume(alsaaudio.PCM_CAPTURE)
+        if not volumes:
+            raise RuntimeError("Microphone mixer has no capture volume")
+        return volumes[0]
+
+    def set_capture_volume(self, volume):
+        if self.record_mixer is None:
+            raise RuntimeError("Microphone mixer is unavailable")
+        self.record_mixer.setvolume(
+            volume, alsaaudio.MIXER_CHANNEL_ALL, alsaaudio.PCM_CAPTURE
+        )
+        return self.get_capture_volume()
 
     def _play(self, filename):
         try:
@@ -250,14 +265,18 @@ class SoundAlsa(Sound):  # pragma: no cover
         await self.wait_until_done()
 
     async def wait_until_done(self, event=None):
-        await wait_with_cancel_event(self.future, event, self.stop_playing)
-        self.future = None
+        try:
+            await wait_with_cancel_event(self.future, event, self.stop_playing)
+        finally:
+            self.future = None
 
-    async def start_recording(self, stream_cb):
+    async def start_recording(self, stream_cb, save_debug=True):
         logging.debug("SoundAlsa: start recording")
         await self.stop_playing()
         self.currently_recording = True
-        if logging.getLogger(__name__).isEnabledFor(logging.DEBUG):
+        if save_debug and logging.getLogger(__name__).isEnabledFor(
+            logging.DEBUG
+        ):
             logging.debug(
                 "SoundAlsa: creating sound_alsa_recording.raw to "
                 "save recorded frames"
@@ -266,6 +285,9 @@ class SoundAlsa(Sound):  # pragma: no cover
         self.future = asyncio.get_event_loop().run_in_executor(
             self.executor, lambda cb=stream_cb: self._record(cb)
         )
+
+    async def start_test_recording(self, stream_cb):
+        await self.start_recording(stream_cb, save_debug=False)
 
     def _record(self, cb):
         inp = None
@@ -292,7 +314,8 @@ class SoundAlsa(Sound):  # pragma: no cover
                     cb(data, finalize)
             logging.debug(f"SoundAlsa: Recorded {count} frames")
         except Exception:
-            print(traceback.format_exc())
+            logging.exception("SoundAlsa: recording failed")
+            raise
         finally:
             self.currently_recording = False
             if inp:
@@ -302,10 +325,36 @@ class SoundAlsa(Sound):  # pragma: no cover
         logging.debug("SoundAlsa: stop recording")
         if self.currently_recording:
             self.currently_recording = False
+        try:
+            await self.wait_until_done()
+        finally:
+            if self._recorded_raw is not None:
+                self._recorded_raw.close()
+                self._recorded_raw = None
+
+    async def play_recording(self, frames):
+        await self.stop_playing()
+        self.currently_playing = True
+        self.future = asyncio.get_running_loop().run_in_executor(
+            self.executor, self._play_recording, frames
+        )
         await self.wait_until_done()
-        if self._recorded_raw is not None:
-            self._recorded_raw.close()
-            self._recorded_raw = None
+
+    def _play_recording(self, frames):
+        device = None
+        try:
+            device = alsaaudio.PCM(device=self.playback_device)
+            self._setup_device(device, 1, 16000, 2)
+            device.setperiodsize(1600)
+            for offset in range(0, len(frames), 3200):
+                if not self.currently_playing:
+                    break
+                chunk = frames[offset : offset + 3200]
+                device.write(chunk.ljust(3200, b"\0"))
+        finally:
+            self.currently_playing = False
+            if device:
+                device.close()
 
     @staticmethod
     def __test_device(device, record):

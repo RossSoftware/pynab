@@ -93,6 +93,92 @@ document.querySelectorAll(".hardware-test").forEach((button) => {
   });
 });
 
+const microphone = document.getElementById("microphone");
+if (microphone) {
+  const gain = document.getElementById("microphone-gain");
+  const gainValue = document.getElementById("microphone-gain-value");
+  const save = document.getElementById("microphone-save");
+  const start = document.getElementById("microphone-start");
+  const level = document.getElementById("microphone-level");
+  const result = document.getElementById("microphone-result");
+  const clipping = document.getElementById("microphone-clipping");
+  let editing = false;
+  let timer = null;
+  let generation = 0;
+
+  function display(data) {
+    if (!editing) {
+      gain.value = data.gain;
+      gainValue.value = data.gain;
+    }
+    gain.disabled = false;
+    save.disabled = false;
+    level.value = data.test.level;
+    const active = ["starting", "recording", "playing"].includes(data.test.state);
+    start.disabled = active;
+    result.textContent = microphone.dataset[data.test.state] || microphone.dataset.ready;
+    clipping.hidden = data.test.peak < 99;
+    clipping.textContent = microphone.dataset.clipping;
+    if (active) timer = setTimeout(refresh, 300);
+  }
+
+  async function refresh() {
+    const request = ++generation;
+    try {
+      const data = await jsonRequest(microphone.dataset.url, {cache: "no-store"});
+      if (request === generation) display(data);
+    } catch (failure) {
+      if (request !== generation) return;
+      console.error("Microphone status failed", failure);
+      result.textContent = failure.message;
+      start.disabled = true;
+    }
+  }
+
+  async function send(action, value) {
+    const body = new URLSearchParams({action});
+    if (value !== undefined) body.set("gain", value);
+    return jsonRequest(microphone.dataset.url, {
+      method: "POST", headers: {"X-CSRFToken": csrfToken}, body,
+    });
+  }
+
+  gain.addEventListener("input", () => {
+    editing = true;
+    gainValue.value = gain.value;
+  });
+  save.addEventListener("click", async () => {
+    generation++;
+    clearTimeout(timer);
+    save.disabled = true;
+    start.disabled = true;
+    try {
+      const data = await send("gain", gain.value);
+      editing = false;
+      display(data);
+    } catch (failure) {
+      result.textContent = failure.message;
+      save.disabled = false;
+      start.disabled = false;
+    }
+  });
+  start.addEventListener("click", async () => {
+    generation++;
+    clearTimeout(timer);
+    start.disabled = true;
+    save.disabled = true;
+    result.textContent = microphone.dataset.starting;
+    try {
+      display(await send("start"));
+    } catch (failure) {
+      result.textContent = failure.message;
+      start.disabled = false;
+      save.disabled = false;
+    }
+  });
+  refresh();
+}
+
 document.querySelectorAll(".power-action").forEach((button) => {
   button.addEventListener("click", async () => {
     if (!window.confirm(button.dataset.confirm)) return;

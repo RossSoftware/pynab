@@ -6,6 +6,18 @@ from .resources import Resources
 class Sound(object, metaclass=abc.ABCMeta):
     """Interface for sound"""
 
+    def get_capture_volume(self):
+        raise NotImplementedError("Microphone gain is unavailable")
+
+    def set_capture_volume(self, volume):
+        raise NotImplementedError("Microphone gain is unavailable")
+
+    async def start_test_recording(self, stream_cb):
+        raise NotImplementedError("Microphone testing is unavailable")
+
+    async def play_recording(self, frames):
+        raise NotImplementedError("Microphone testing is unavailable")
+
     async def preload(self, audio_resource):
         if audio_resource.startswith("https://") or audio_resource.startswith(
             "http://"

@@ -57,6 +57,19 @@
       </div>
       <div class="row-set"><div><span class="label">{% trans "Test the hardware" %}</span><span class="hint">{% trans "Watch your rabbit while the test runs" %}</span></div><div class="buttons">{% csrf_token %}<button type="button" class="btn btn-plain hardware-test" data-url="{% url 'nabweb.test' test='leds' %}"{% if gestalt.status != "ok" %} disabled{% endif %}>{% trans "Test lights" %}</button><button type="button" class="btn btn-plain hardware-test" data-url="{% url 'nabweb.test' test='ears' %}"{% if gestalt.status != "ok" %} disabled{% endif %}>{% trans "Test ears" %}</button></div></div>
       <p class="error mx-4" id="hardware-result" role="status" hidden></p>
+      {% if gestalt.status == "ok" and gestalt.result.hardware.sound_input %}
+      <div class="row-set stack" id="microphone" data-url="{% url 'nabweb.microphone' %}" data-ready="{% trans 'Ready to test.' %}" data-starting="{% trans 'Starting the microphone...' %}" data-recording="{% trans 'Recording for five seconds. Speak normally.' %}" data-playing="{% trans 'Playing the recording on your rabbit...' %}" data-complete="{% trans 'Test complete. The recording was discarded.' %}" data-error="{% trans 'Microphone test failed. Check the nabd log.' %}" data-clipping="{% trans 'The recording may be clipping. Try lowering the gain.' %}">
+        <h3>{% trans "Microphone" %}</h3>
+        <p>{% trans "Adjust the capture gain, then test your voice. The meter is live during the test; the five-second recording plays on the rabbit and is not saved." %}</p>
+        <label for="microphone-gain">{% trans "Capture gain" %}: <output id="microphone-gain-value">—</output>%</label>
+        <div class="buttons"><input id="microphone-gain" type="range" min="0" max="100" disabled><button type="button" class="btn btn-plain" id="microphone-save" disabled>{% trans "Save gain" %}</button></div>
+        <label for="microphone-level">{% trans "Input level" %}</label>
+        <meter id="microphone-level" min="0" max="100" value="0" style="width:100%">0</meter>
+        <p class="hint" id="microphone-clipping" hidden></p>
+        <div><button type="button" class="btn btn-plain" id="microphone-start" disabled>{% trans "Record and play test" %}</button></div>
+        <p class="hint" id="microphone-result" role="status"></p>
+      </div>
+      {% endif %}
       <div class="row-set stack"><h3>{% trans "Software" %}</h3><dl class="facts"><div><dt>{% trans "System" %}</dt><dd>{{ os.version }}</dd></div><div><dt>{% trans "Running for" %}</dt><dd>{{ os.uptime|duration }}</dd></div>{% if gestalt.status == "ok" %}<div><dt>nabd</dt><dd>{{ gestalt.result.state }}</dd></div><div><dt>{% trans "nabd running for" %}</dt><dd>{{ gestalt.result.uptime|duration }}</dd></div><div><dt>{% trans "Connected programs" %}</dt><dd>{{ gestalt.result.connections }}</dd></div>{% else %}<div><dt>nabd</dt><dd>{% trans "Can't reach nabd" %}</dd></div>{% endif %}</dl></div>
       {% elif section == "power" %}
       <header><h2>{% trans "Power" %}</h2><p>{% trans "Always shut down here before unplugging your rabbit." %}</p></header>

@@ -21,7 +21,23 @@ English translation of the [French protocol document](PROTOCOL.md).
 - [Packets `rfid_event`](#packets-rfid_event)
 - [Packets `response`](#packets-response)
 - [Packets `rfid_write`](#packets-rfid_write)
+- [Packets `microphone`](#packets-microphone)
 - [Packets `gestalt`, `test`, `config-update`, and `shutdown`](#packets-gestalt-test-config-update-and-shutdown)
+
+## Packets `microphone`
+
+The local System page uses this packet for microphone diagnostics on supported
+sound cards. `{"type":"microphone","action":"status","request_id":"1"}`
+returns `status`, the capture `gain` (0–100), and a `test` object containing
+`state`, `level`, `peak`, and `error`. `level` is a logarithmic 0–100 input
+meter; `peak` is the maximum linear percentage of full scale during the test.
+
+`action: "gain"` with an integer `gain` from 0 to 100 changes and saves the
+capture gain. `action: "start"` starts an approximately five-second recording
+when the rabbit is idle. Poll `status` while the test changes from `starting`
+to `recording`, `playing`, and then `complete` or `error`. Playback is on the
+rabbit, the audio is held in memory only, and the test stops automatically.
+An unavailable microphone, busy rabbit, or invalid request returns an error.
 
 ## Introduction
 

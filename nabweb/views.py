@@ -1372,6 +1372,51 @@ class NabWebSytemInfoView(BaseView):
         return render(request, self.template_name(), context=context)
 
 
+class NabWebMicrophoneView(View):
+    async def request_microphone(self, action, gain=None):
+        return await NabdConnection.transaction(
+            self._request_microphone, action, gain
+        )
+
+    async def _request_microphone(self, reader, writer, action, gain):
+        packet = {
+            "type": "microphone",
+            "action": action,
+            "request_id": "microphone",
+        }
+        if gain is not None:
+            packet["gain"] = gain
+        writer.write((json.dumps(packet) + "\r\n").encode("utf8"))
+        await writer.drain()
+        while True:
+            line = await asyncio.wait_for(reader.readline(), 5)
+            if not line:
+                return {"status": "error", "message": "Nabd disconnected."}
+            response = json.loads(line.decode("utf8"))
+            if response.get("request_id") == "microphone":
+                return response
+
+    def get(self, request):
+        response = asyncio.run(self.request_microphone("status"))
+        return JsonResponse(response)
+
+    def post(self, request):
+        action = request.POST.get("action")
+        if action == "start":
+            response = asyncio.run(self.request_microphone(action))
+        elif action == "gain":
+            try:
+                gain = int(request.POST.get("gain", ""))
+            except ValueError:
+                return HttpResponseBadRequest("Invalid microphone gain.")
+            if not 0 <= gain <= 100:
+                return HttpResponseBadRequest("Invalid microphone gain.")
+            response = asyncio.run(self.request_microphone(action, gain))
+        else:
+            return HttpResponseBadRequest("Invalid microphone action.")
+        return JsonResponse(response)
+
+
 class NabWebHardwareTestView(View):
     TEST_TIMEOUT = 30.0
 

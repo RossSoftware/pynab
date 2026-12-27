@@ -16,6 +16,42 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
+msgid "Ready to test."
+msgstr "Prêt pour le test."
+
+msgid "Starting the microphone..."
+msgstr "Démarrage du microphone..."
+
+msgid "Recording for five seconds. Speak normally."
+msgstr "Enregistrement pendant cinq secondes. Parlez normalement."
+
+msgid "Playing the recording on your rabbit..."
+msgstr "Lecture de l'enregistrement sur votre lapin..."
+
+msgid "Test complete. The recording was discarded."
+msgstr "Test terminé. L'enregistrement a été supprimé."
+
+msgid "Microphone test failed. Check the nabd log."
+msgstr "Le test du microphone a échoué. Consultez le journal de nabd."
+
+msgid "The recording may be clipping. Try lowering the gain."
+msgstr "Le son est peut-être saturé. Essayez de réduire le gain."
+
+msgid "Adjust the capture gain, then test your voice. The meter is live during the test; the five-second recording plays on the rabbit and is not saved."
+msgstr "Réglez le gain d'entrée, puis testez votre voix. Le niveau s'affiche en direct pendant le test ; l'enregistrement de cinq secondes est lu sur le lapin et n'est pas conservé."
+
+msgid "Capture gain"
+msgstr "Gain d'entrée"
+
+msgid "Save gain"
+msgstr "Enregistrer le gain"
+
+msgid "Input level"
+msgstr "Niveau d'entrée"
+
+msgid "Record and play test"
+msgstr "Enregistrer et écouter"
+
 msgid "Rarely"
 msgstr "Rarement"
 

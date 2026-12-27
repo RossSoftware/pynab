@@ -6,10 +6,12 @@ import subprocess
 import tempfile
 import threading
 import time
+from unittest import TestCase as UnitTestCase
 from unittest import mock
 
 from django.http import JsonResponse
-from django.test import Client, SimpleTestCase, TestCase
+from django.template.loader import render_to_string
+from django.test import Client, RequestFactory, SimpleTestCase, TestCase
 from django.utils import translation
 
 from nabclockd.models import Config as ClockConfig
@@ -22,6 +24,7 @@ from nabweatherd.models import Config as WeatherConfig
 from nabweb.models import RabbitConfig, Tag
 from nabweb.views import (
     NabWebLiveStatusView,
+    NabWebMicrophoneView,
     NabWebRfidReadView,
     NabWebRfidResetView,
     NabWebRfidView,
@@ -36,6 +39,55 @@ from nabweb.views import (
     update_hosts_hostname,
     wait_for_packet,
 )
+
+
+class TestMicrophoneView(UnitTestCase):
+    def setUp(self):
+        self.factory = RequestFactory()
+
+    @mock.patch.object(NabWebMicrophoneView, "request_microphone")
+    def test_gain_is_validated_and_forwarded(self, request_microphone):
+        request_microphone.return_value = {"status": "ok", "gain": 70}
+        view = NabWebMicrophoneView.as_view()
+        response = view(
+            self.factory.post(
+                "/system-info/microphone/", {"action": "gain", "gain": "70"}
+            )
+        )
+        self.assertEqual(json.loads(response.content)["gain"], 70)
+        request_microphone.assert_awaited_once_with("gain", 70)
+        response = view(
+            self.factory.post(
+                "/system-info/microphone/", {"action": "gain", "gain": "101"}
+            )
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(request_microphone.await_count, 1)
+
+    @mock.patch.object(NabWebMicrophoneView, "request_microphone")
+    def test_start_is_forwarded(self, request_microphone):
+        request_microphone.return_value = {"status": "ok"}
+        response = NabWebMicrophoneView.as_view()(
+            self.factory.post("/system-info/microphone/", {"action": "start"})
+        )
+        self.assertEqual(response.status_code, 200)
+        request_microphone.assert_awaited_once_with("start")
+
+    def test_microphone_controls_require_supported_hardware(self):
+        context = {
+            "section": "status",
+            "os": {"uptime": 0},
+            "gestalt": {
+                "status": "ok",
+                "result": {"uptime": 0, "hardware": {"sound_input": True}},
+            },
+        }
+        rendered = render_to_string("nabweb/system-info/index.html", context)
+        self.assertIn('id="microphone-start"', rendered)
+        self.assertIn('id="microphone-level"', rendered)
+        context["gestalt"]["result"]["hardware"]["sound_input"] = False
+        rendered = render_to_string("nabweb/system-info/index.html", context)
+        self.assertNotIn('id="microphone-start"', rendered)
 
 
 class TestView(TestCase):

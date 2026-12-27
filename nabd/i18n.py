@@ -6,6 +6,7 @@ from nabcommon import singleton_model
 class Config(singleton_model.SingletonModel):
 
     locale = models.TextField(default="fr_FR")
+    microphone_gain = models.PositiveSmallIntegerField(null=True, default=None)
 
     class Meta:
         app_label = "nabd"
