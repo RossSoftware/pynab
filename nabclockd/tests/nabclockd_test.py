@@ -2,9 +2,12 @@ import asyncio
 import datetime
 import json
 import os
+import sys
 import time
 from functools import partial
 from threading import Thread
+from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 from dateutil import tz
@@ -107,9 +110,7 @@ class TestNabclockd(NabdMockTestCase):
             if sleep_hour >= 24:
                 sleep_hour -= 24
             sleep_min = 0
-            curDateValue = datetime.datetime.now() + datetime.timedelta(
-                hours=-3
-            )
+            curDateValue = now + datetime.timedelta(hours=-3)
             dayOfTheWeek = curDateValue.strftime("%A").lower()
             setattr(config, "wakeup_hour_" + dayOfTheWeek, wakeup_hour)
             setattr(config, "wakeup_min_" + dayOfTheWeek, wakeup_min)
@@ -182,7 +183,7 @@ class TestNabclockd(NabdMockTestCase):
         if sleep_hour < 0:
             sleep_hour += 24
         sleep_min = 0
-        curDateValue = datetime.datetime.now() + datetime.timedelta(hours=-3)
+        curDateValue = now + datetime.timedelta(hours=-3)
         dayOfTheWeek = curDateValue.strftime("%A").lower()
         setattr(config, "wakeup_hour_" + dayOfTheWeek, wakeup_hour)
         setattr(config, "wakeup_min_" + dayOfTheWeek, wakeup_min)
@@ -203,6 +204,23 @@ class TestNabclockd(NabdMockTestCase):
         self.assertTrue("type" in self.received_packets[2])
         self.assertEqual(self.received_packets[2]["type"], "wakeup")
         self.assertEqual(len(self.received_packets), 3)
+
+    def test_wakeup_perday_with_different_runner_date(self):
+        real_datetime = datetime
+
+        class RunnerDateTime(real_datetime.datetime):
+            @classmethod
+            def now(cls, tz=None):
+                now = real_datetime.datetime.now(tz)
+                if tz is None:
+                    return now - real_datetime.timedelta(days=1)
+                return now
+
+        test_datetime = SimpleNamespace(
+            datetime=RunnerDateTime, timedelta=real_datetime.timedelta
+        )
+        with patch.object(sys.modules[__name__], "datetime", test_datetime):
+            self.test_wakeup_perday()
 
     def test_sleep(self):
         self.mock_connection_handler = self.sleep_handler
@@ -258,7 +276,7 @@ class TestNabclockd(NabdMockTestCase):
         if sleep_hour < 0:
             sleep_hour += 24
         sleep_min = 0
-        curDateValue = datetime.datetime.now() + datetime.timedelta(hours=-3)
+        curDateValue = now + datetime.timedelta(hours=-3)
         dayOfTheWeek = curDateValue.strftime("%A").lower()
         setattr(config, "wakeup_hour_" + dayOfTheWeek, wakeup_hour)
         setattr(config, "wakeup_min_" + dayOfTheWeek, wakeup_min)
@@ -332,7 +350,7 @@ class TestNabclockd(NabdMockTestCase):
         if sleep_hour < 0:
             sleep_hour += 24
         sleep_min = 0
-        curDateValue = datetime.datetime.now() + datetime.timedelta(hours=-3)
+        curDateValue = now + datetime.timedelta(hours=-3)
         dayOfTheWeek = curDateValue.strftime("%A").lower()
         setattr(config, "wakeup_hour_" + dayOfTheWeek, wakeup_hour)
         setattr(config, "wakeup_min_" + dayOfTheWeek, wakeup_min)
